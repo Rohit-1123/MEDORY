@@ -1,0 +1,44 @@
+from datetime import date, datetime
+
+from sqlalchemy import Date, DateTime, Integer, String, Text
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.database import Base
+from app.utils.dates import utcnow
+
+
+class Patient(Base):
+    __tablename__ = "patients"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    patient_id: Mapped[str] = mapped_column(String(20), unique=True, index=True)
+    full_name: Mapped[str] = mapped_column(String(120), index=True)
+    date_of_birth: Mapped[date] = mapped_column(Date)
+    gender: Mapped[str] = mapped_column(String(10))
+    phone: Mapped[str] = mapped_column(String(20), index=True)
+    blood_group: Mapped[str | None] = mapped_column(String(5))
+    address: Mapped[str | None] = mapped_column(Text)
+    emergency_contact_name: Mapped[str | None] = mapped_column(String(120))
+    emergency_contact_phone: Mapped[str | None] = mapped_column(String(20))
+    allergies: Mapped[str | None] = mapped_column(Text)
+    conditions: Mapped[str | None] = mapped_column(Text)
+    current_medications: Mapped[str | None] = mapped_column(Text)
+    # Privacy: when and by whom the patient's consent to keep this record was confirmed.
+    consent_at: Mapped[datetime | None] = mapped_column(DateTime)
+    consent_by: Mapped[str | None] = mapped_column(String(120))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+    records = relationship(
+        "MedicalRecord", back_populates="patient", cascade="all, delete-orphan", passive_deletes=True
+    )
+    documents = relationship("Document", back_populates="patient", passive_deletes=True)
+
+
+class PatientIdCounter(Base):
+    """Per-year monotonic counter. Rows are never decremented, so IDs are never reused."""
+
+    __tablename__ = "patient_id_counters"
+
+    year: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    last_value: Mapped[int] = mapped_column(Integer, default=0)

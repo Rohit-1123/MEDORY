@@ -1,0 +1,34 @@
+# Try the exact production image locally, with PostgreSQL:
+#   docker compose up --build      ->  http://localhost:8000   (sign in with the ADMIN_EMAIL / ADMIN_PASSWORD from your .env)
+# Local HTTP needs COOKIE_SECURE=false; on a real host leave it unset (secure cookies over HTTPS).
+services:
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      APP_ENV: production
+      COOKIE_SECURE: "false"
+      DATABASE_URL: postgresql://medory:medory@db:5432/medory
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?create a .env file next to this one with ADMIN_EMAIL=you@example.org}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?add ADMIN_PASSWORD=<12+ characters> to your .env file}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: medory
+      POSTGRES_PASSWORD: medory
+      POSTGRES_DB: medory
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U medory -d medory"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pgdata:

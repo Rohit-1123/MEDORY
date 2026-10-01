@@ -1,0 +1,11 @@
+{
+  "name": "medory",
+  "private": true,
+  "version": "1.0.0",
+  "description": "MEDORY - your health history, remembered.",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "npm --prefix frontend run build",
+    "start": "node -e \"console.log('Run the API: cd backend && uvicorn app.main:app  (serves the built frontend)')\""
+  }
+}

@@ -1,0 +1,32 @@
+# One-click deploy: a single Docker web service (React + FastAPI) and managed PostgreSQL.
+# Render dashboard -> New -> Blueprint -> pick this repo. You only need to answer ONE question: ADMIN_EMAIL.
+#
+#  - Documents are stored in PostgreSQL by default (persistent, backed up with the database).
+#    Add the four R2_* variables later if you want a Cloudflare R2 bucket instead.
+#  - A strong ADMIN_PASSWORD is generated for you. Read it once in the Render dashboard (Environment tab),
+#    sign in, and you'll be asked to replace it straight away.
+services:
+  - type: web
+    name: medory
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: starter
+    healthCheckPath: /api/health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: medory-db
+          property: connectionString
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        generateValue: true
+
+databases:
+  - name: medory-db
+    plan: basic-256mb
+    databaseName: medory
+    user: medory
