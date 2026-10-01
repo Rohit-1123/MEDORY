@@ -1,4 +1,6 @@
+import asyncio
 import logging
+import urllib.request
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -24,14 +26,34 @@ def run_migrations() -> None:
     command.upgrade(cfg, "head")
 
 
+def _ping(url: str) -> None:
+    with urllib.request.urlopen(url, timeout=15):  # noqa: S310 - our own public URL
+        pass
+
+
+async def _keep_awake(base_url: str) -> None:
+    """Free hosting sleeps after ~15 idle minutes; requesting our own public URL counts as traffic."""
+    while True:
+        await asyncio.sleep(600)
+        try:
+            await asyncio.to_thread(_ping, f"{base_url}/api/health")
+        except Exception:  # noqa: BLE001 - best effort only
+            log.warning("keep-awake ping failed")
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     settings = get_settings()
     if settings.auto_migrate:
         run_migrations()
     ensure_first_admin()
-    log.info("MEDORY started (env=%s)", settings.app_env)
-    yield
+    keeper = asyncio.create_task(_keep_awake(settings.keep_awake_url)) if settings.keep_awake_url else None
+    log.info("MEDORY started (env=%s, keep_awake=%s)", settings.app_env, bool(keeper))
+    try:
+        yield
+    finally:
+        if keeper:
+            keeper.cancel()
 
 
 _settings = get_settings()

@@ -55,6 +55,7 @@ class Settings:
     lockout_minutes: int
     demo_mode: bool
     registration_open: bool
+    keep_awake_url: str
 
     @property
     def max_upload_bytes(self) -> int:
@@ -106,4 +107,6 @@ def get_settings() -> Settings:
         # unless DEMO_MODE=true is set deliberately. Never enable it with real patient data.
         demo_mode=_bool("DEMO_MODE", env != "production"),
         registration_open=_bool("ALLOW_REGISTRATION", True),
+        # Free hosts sleep when idle. On Render RENDER_EXTERNAL_URL is the public address; ping it while KEEP_AWAKE is on.
+        keep_awake_url=(os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/") if _bool("KEEP_AWAKE", True) else ""),
     )
