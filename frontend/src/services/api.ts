@@ -51,6 +51,12 @@ export class ApiError extends Error {
 let csrfToken = ''
 export const setCsrfToken = (t: string) => { csrfToken = t }
 
+/** On this machine the usual cause isn't the network: the dev servers were stopped while the page stayed open. */
+const networkMessage = () =>
+  ['localhost', '127.0.0.1'].includes(window.location.hostname)
+    ? "Can't reach the MEDORY server. Start it again with `npm run dev` in the project folder, then reload this page."
+    : 'Connection unavailable. Check your network and try again.'
+
 /** Lets the UI show "Connection unavailable" without every caller handling it. */
 function reportNetwork(ok: boolean) {
   window.dispatchEvent(new CustomEvent('medory:network', { detail: ok }))
@@ -90,7 +96,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     res = await fetch(BASE + path, { ...init, headers, credentials: 'same-origin' })
   } catch {
     reportNetwork(false)
-    throw new ApiError(0, 'NETWORK_ERROR', 'Connection unavailable. Check your network and try again.')
+    throw new ApiError(0, 'NETWORK_ERROR', networkMessage())
   }
   reportNetwork(true)
   const body = await parse(res)
@@ -243,7 +249,7 @@ export function uploadDocument(
     xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total)
     xhr.onerror = () => {
       reportNetwork(false)
-      reject(new ApiError(0, 'NETWORK_ERROR', 'Connection unavailable. Check your network and try again.'))
+      reject(new ApiError(0, 'NETWORK_ERROR', networkMessage()))
     }
     xhr.onload = () => {
       reportNetwork(true)
