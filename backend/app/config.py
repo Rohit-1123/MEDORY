@@ -56,6 +56,14 @@ class Settings:
     demo_mode: bool
     registration_open: bool
     keep_awake_url: str
+    # Privacy core
+    data_encryption_key: str
+    require_mfa: bool
+    care_team_required: bool
+    care_assignment_days: int
+    break_glass_minutes: int
+    privacy_notice_version: str
+    share_max_hours: int
 
     @property
     def max_upload_bytes(self) -> int:
@@ -109,4 +117,15 @@ def get_settings() -> Settings:
         registration_open=_bool("ALLOW_REGISTRATION", True),
         # Free hosts sleep when idle. On Render RENDER_EXTERNAL_URL is the public address; ping it while KEEP_AWAKE is on.
         keep_awake_url=(os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/") if _bool("KEEP_AWAKE", True) else ""),
+        # Encrypts clinical fields and files at the application layer, and keys the audit hash chain.
+        # Required in production. Losing it makes encrypted data unreadable: back it up apart from the database.
+        data_encryption_key=os.environ.get("DATA_ENCRYPTION_KEY", ""),
+        require_mfa=_bool("REQUIRE_MFA", env == "production"),
+        # Staff see clinical data only for patients they are assigned to (or via audited emergency access).
+        care_team_required=_bool("CARE_TEAM_REQUIRED", True),
+        care_assignment_days=_int("CARE_ASSIGNMENT_DAYS", 30),
+        break_glass_minutes=_int("BREAK_GLASS_MINUTES", 60),
+        # Bump when the privacy notice changes: consents record which version the patient saw.
+        privacy_notice_version=os.environ.get("PRIVACY_NOTICE_VERSION", "2026-10"),
+        share_max_hours=_int("SHARE_MAX_HOURS", 168),
     )

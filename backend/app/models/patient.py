@@ -1,9 +1,10 @@
 from datetime import date, datetime
 
-from sqlalchemy import Date, DateTime, Integer, String, Text
+from sqlalchemy import Date, DateTime, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
+from app.security.crypto import EncryptedText
 from app.utils.dates import utcnow
 
 
@@ -17,12 +18,12 @@ class Patient(Base):
     gender: Mapped[str] = mapped_column(String(10))
     phone: Mapped[str] = mapped_column(String(20), index=True)
     blood_group: Mapped[str | None] = mapped_column(String(5))
-    address: Mapped[str | None] = mapped_column(Text)
+    address: Mapped[str | None] = mapped_column(EncryptedText)
     emergency_contact_name: Mapped[str | None] = mapped_column(String(120))
     emergency_contact_phone: Mapped[str | None] = mapped_column(String(20))
-    allergies: Mapped[str | None] = mapped_column(Text)
-    conditions: Mapped[str | None] = mapped_column(Text)
-    current_medications: Mapped[str | None] = mapped_column(Text)
+    allergies: Mapped[str | None] = mapped_column(EncryptedText)
+    conditions: Mapped[str | None] = mapped_column(EncryptedText)
+    current_medications: Mapped[str | None] = mapped_column(EncryptedText)
     # Privacy: when and by whom the patient's consent to keep this record was confirmed.
     consent_at: Mapped[datetime | None] = mapped_column(DateTime)
     consent_by: Mapped[str | None] = mapped_column(String(120))

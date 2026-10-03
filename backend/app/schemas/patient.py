@@ -119,9 +119,18 @@ class PatientOut(BaseModel):
     updated_at: datetime
 
 
+class PatientAccess(BaseModel):
+    """Why the viewer can (or can't) see this patient's clinical record."""
+    clinical: bool
+    via: str | None = None  # care | emergency | own | None
+    expires_at: datetime | None = None
+    can_break_glass: bool = False
+
+
 class PatientDetail(PatientOut):
     stats: PatientStats
     last_visit: date | None
+    access: PatientAccess | None = None
 
 
 class PatientSummary(BaseModel):

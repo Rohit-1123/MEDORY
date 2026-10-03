@@ -1,4 +1,4 @@
-import { FileText, FlaskConical, History, Home } from 'lucide-react'
+import { FileText, FlaskConical, History, Home, ShieldCheck } from 'lucide-react'
 import { Link, Outlet, useParams } from 'react-router-dom'
 import { ErrorState, PatientNotFound } from '../components/EmptyState'
 import { ProfileSkeleton } from '../components/LoadingSkeleton'
@@ -23,6 +23,7 @@ export function PatientLayout() {
     { to: `${base}/history`, label: 'History', icon: History },
     { to: `${base}/reports`, label: 'Reports', icon: FlaskConical },
     { to: `${base}/documents`, label: 'Documents', icon: FileText },
+    { to: `${base}/privacy`, label: 'Privacy', icon: ShieldCheck },
   ]
 
   return (

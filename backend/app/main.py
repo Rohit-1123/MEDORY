@@ -13,8 +13,11 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.config import BACKEND_DIR, get_settings
 from app.errors import AppError
-from app.routers import admin, auth, dashboard, documents, health, me, nfc, patients, prescriptions, records
+from app.routers import (
+    admin, auth, care, consents, dashboard, documents, health, me, nfc, patients, prescriptions, records, share,
+)
 from app.security.bootstrap import ensure_first_admin
+from app.security.crypto import check_key
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("medory")
@@ -44,6 +47,7 @@ async def _keep_awake(base_url: str) -> None:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     settings = get_settings()
+    check_key()  # fail fast in production without DATA_ENCRYPTION_KEY (before any data is touched)
     if settings.auto_migrate:
         run_migrations()
     ensure_first_admin()
@@ -67,7 +71,9 @@ app = FastAPI(
 
 # ---- API ---------------------------------------------------------------------------------------
 api = APIRouter(prefix="/api")
-for module in (health, auth, patients, records, prescriptions, documents, dashboard, me, admin, nfc):
+for module in (
+    health, auth, patients, care, consents, records, prescriptions, documents, dashboard, me, share, admin, nfc,
+):
     api.include_router(module.router)
 app.include_router(api)
 

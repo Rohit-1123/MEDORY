@@ -56,7 +56,7 @@ export function Entry() {
                 </span>
                 <ChevronRight className="size-6 opacity-60 transition-transform group-hover:translate-x-1" aria-hidden />
               </Link>
-              <p className="text-center text-[13px] text-slate-500">Staff sign in with their work account (or <Link to="/staff/register" className="underline">request one</Link>). Patients confirm with their Patient ID, date of birth and phone.</p>
+              <p className="text-center text-[13px] text-slate-500">Staff sign in with their work account (or <Link to="/staff/register" className="underline">request one</Link>). Patients confirm with their Patient ID, date of birth and phone. Doctor with a share code? <Link to="/share" className="underline">Open a shared record</Link>.</p>
             </div>
           </div>
           <a href="#demo" className="mx-auto mt-auto inline-flex min-h-11 items-center gap-1 rounded-full px-4 text-sm font-semibold text-brand-700 hover:bg-brand-50">

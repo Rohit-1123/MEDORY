@@ -41,6 +41,7 @@ export interface PatientStats {
 export interface PatientDetail extends Patient {
   stats: PatientStats
   last_visit: string | null
+  access?: PatientAccess | null
 }
 
 export interface PatientSummary {
@@ -189,6 +190,8 @@ export interface Me {
   patient_id?: string | null
   permissions?: string[]
   must_change_password?: boolean
+  mfa_enabled?: boolean
+  mfa_setup_required?: boolean
   csrf_token?: string
   idle_minutes?: number
   demo_mode?: boolean
@@ -203,6 +206,7 @@ export interface StaffUser {
   is_active: boolean
   must_change_password: boolean
   pending_approval: boolean
+  mfa_enabled: boolean
   last_login_at: string | null
   created_at: string
 }
@@ -230,4 +234,127 @@ export interface DataRequestRow {
   created_at: string
   resolved_at: string | null
   resolved_by: string | null
+}
+
+// ---- Privacy core & patient rights ---------------------------------------------------------------
+
+export interface PatientAccess {
+  clinical: boolean
+  via: 'care' | 'emergency' | 'own' | null
+  expires_at: string | null
+  can_break_glass: boolean
+}
+
+export interface CareGrant {
+  id: number
+  user_id: number
+  user_name: string
+  user_role: Role
+  patient_id: string
+  kind: 'care' | 'emergency'
+  reason: string | null
+  granted_by: string
+  created_at: string
+  expires_at: string
+}
+
+export interface MyPatient {
+  patient_id: string
+  full_name: string
+  kind: 'care' | 'emergency'
+  expires_at: string
+}
+
+export interface Clinician {
+  id: number
+  name: string
+  role: Role
+}
+
+export interface BreakGlassEvent {
+  id: number
+  user_id: number
+  user_name: string
+  patient_id: string
+  reason: string | null
+  created_at: string
+  expires_at: string
+  reviewed_at: string | null
+  reviewed_by: string | null
+  review_outcome: 'justified' | 'concern' | null
+  review_note: string | null
+}
+
+export interface AuditVerify {
+  ok: boolean
+  checked: number
+  legacy: number
+  broken_at_id: number | null
+  head?: string | null
+}
+
+export type ConsentPurpose = 'treatment' | 'external_sharing'
+
+export interface ConsentState {
+  purpose: ConsentPurpose
+  description: string
+  granted: boolean
+  at: string | null
+  by: string | null
+}
+
+export interface ConsentEvent {
+  id: number
+  purpose: ConsentPurpose
+  action: 'grant' | 'withdraw'
+  at: string
+  actor_kind: string
+  actor_label: string
+  notice_version: string
+}
+
+export interface Consents {
+  current: ConsentState[]
+  history: ConsentEvent[]
+}
+
+export interface ShareLink {
+  id: number
+  recipient: string | null
+  record_types: RecordType[]
+  created_at: string
+  expires_at: string
+  open_count: number
+  last_opened_at: string | null
+}
+
+export interface AccessLogEntry {
+  id: number
+  at: string
+  action: string
+  who: string
+  role: Role | null
+  success: boolean
+  emergency: boolean
+}
+
+export interface MyCareTeamMember {
+  name: string
+  role: Role
+  kind: 'care' | 'emergency'
+  since: string
+  until: string
+}
+
+export interface SharedView {
+  patient: Pick<PatientInput, 'full_name' | 'gender' | 'blood_group' | 'allergies' | 'conditions' | 'current_medications'> & { age: number }
+  record_types: RecordType[]
+  expires_at: string
+  records: MedicalRecord[]
+}
+
+export interface MfaChallenge {
+  authenticated: false
+  mfa_required: true
+  mfa_ticket: string
 }

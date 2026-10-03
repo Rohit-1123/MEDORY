@@ -42,6 +42,23 @@ export function shortMonth(iso: string): string {
   return SHORT_MONTHS[parts(iso)[1]]
 }
 
+/** Server timestamps are naive UTC: "29 Sept 2026, 14:05" in the viewer's local time. */
+export function dateTime(iso: string): string {
+  const d = new Date(iso.endsWith('Z') ? iso : iso + 'Z')
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getDate()} ${SHORT_MONTHS[d.getMonth()]} ${d.getFullYear()}, ${p(d.getHours())}:${p(d.getMinutes())}`
+}
+
+/** "in 45 min", "in 3 h", "in 12 days" (for expiries). */
+export function timeLeft(iso: string): string {
+  const ms = new Date(iso.endsWith('Z') ? iso : iso + 'Z').getTime() - Date.now()
+  if (ms <= 0) return 'expired'
+  const min = Math.round(ms / 60_000)
+  if (min < 60) return `in ${min} min`
+  const h = Math.round(min / 60)
+  return h < 48 ? `in ${h} h` : `in ${Math.round(h / 24)} days`
+}
+
 export function todayISO(): string {
   const d = new Date()
   const p = (n: number) => String(n).padStart(2, '0')

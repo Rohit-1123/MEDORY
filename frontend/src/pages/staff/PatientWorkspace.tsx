@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../services/auth'
 import { AddRecordSheet } from '../../components/AddRecordSheet'
+import { CareTeamCard, ConsentCard, EmergencyBanner, RestrictedPanel } from '../../components/CareAccess'
 import { ErrorState, PatientNotFound } from '../../components/EmptyState'
 import { HealthStats } from '../../components/HealthStats'
 import { ProfileSkeleton } from '../../components/LoadingSkeleton'
@@ -23,8 +24,9 @@ export function PatientWorkspace() {
   const { data: patient, error, loading, reload } = useAsync(() => api.getPatient(pid), [pid])
   const { favorites } = useShortcuts()
   const { can } = useAuth()
-  const clinical = can('record:read')
-  const canWrite = can('record:write')
+  // The server decides: role AND care-team (or emergency) access for this particular patient.
+  const clinical = patient?.access?.clinical ?? false
+  const canWrite = clinical && can('record:write')
   const [filter, setFilter] = useState<TimelineFilter>('all')
   const [sheetOpen, setSheetOpen] = useState(params.get('add') === '1')
   const [reloadKey, setReloadKey] = useState(0)
@@ -74,13 +76,20 @@ export function PatientWorkspace() {
         }
       />
 
+      <EmergencyBanner patient={patient} />
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[380px_minmax(0,1fr)] xl:items-start">
-        <div className="space-y-4 xl:sticky xl:top-6">
+        <div className="space-y-4 xl:col-start-1 xl:row-start-1">
           <PatientOverview patient={patient} showClinical={clinical} />
           {clinical && <HealthStats stats={patient.stats} />}
         </div>
 
-        {clinical ? <section aria-label="Medical timeline">
+        {/* Phones: after the timeline (clinical history first). Desktop: under the overview, in the left column. */}
+        <div className="order-last space-y-4 xl:order-none xl:col-start-1 xl:row-start-2">
+          <CareTeamCard patientId={patient.patient_id} onChanged={reload} />
+          <ConsentCard patientId={patient.patient_id} />
+        </div>
+
+        {clinical ? <section aria-label="Medical timeline" className="xl:col-start-2 xl:row-span-2 xl:row-start-1">
           <div className="mb-3 flex items-center justify-between gap-3">
             <h2 className="text-xl font-bold text-slate-900">Medical Timeline</h2>
             {canWrite && <div className="hidden lg:block">
@@ -95,7 +104,7 @@ export function PatientWorkspace() {
             hrefFor={(item) => `${base}/records/${item.id}`}
             onAddFirst={() => setSheetOpen(true)}
           />
-        </section> : <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-[15px] text-slate-600">Clinical history is visible to clinical staff only. You can update this patient’s contact details.</p>}
+        </section> : <div className="xl:col-start-2 xl:row-span-2 xl:row-start-1"><RestrictedPanel patient={patient} onUnlocked={saved} /></div>}
       </div>
 
       {/* Sticky primary action on phones */}

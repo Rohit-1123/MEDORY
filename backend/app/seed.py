@@ -5,7 +5,7 @@ from sqlalchemy import select
 
 from app.config import get_settings
 from app.database import SessionLocal
-from app.demo import seed_demo_patients
+from app.demo import assign_demo_user, seed_demo_patients
 from app.main import run_migrations
 from app.models import User
 from app.security.bootstrap import ensure_first_admin
@@ -30,6 +30,8 @@ def seed() -> None:
     with SessionLocal() as db:
         _seed_staff(db)
         print("Added sample patients." if seed_demo_patients(db) else "Patients already exist - skipping sample patients.")
+        for user in db.scalars(select(User).where(User.email.in_(["doctor@medory.local", "nurse@medory.local"]))):
+            assign_demo_user(db, user.id)  # the demo doctor and nurse are on the sample patients' care teams
 
 
 if __name__ == "__main__":

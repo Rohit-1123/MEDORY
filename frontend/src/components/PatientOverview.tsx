@@ -44,7 +44,7 @@ export function PatientOverview({ patient, variant = 'staff', showClinical = tru
           <div className="flex items-center gap-1.5">
             <dt className="text-slate-500">Blood Group:</dt>
             <dd className="inline-flex items-center gap-1 font-medium">
-              <Droplet className="size-4 text-red-700" aria-hidden />{patient.blood_group ?? 'Not recorded'}
+              <Droplet className="size-4 text-red-700" aria-hidden />{showClinical ? patient.blood_group ?? 'Not recorded' : 'Restricted'}
             </dd>
           </div>
         </dl>

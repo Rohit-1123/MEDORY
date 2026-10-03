@@ -8,14 +8,16 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
     "admin": frozenset({
         "patient:read", "patient:write", "patient:delete", "record:read", "record:write", "record:delete",
         "document:read", "document:write", "document:delete", "dashboard:read", "audit:read", "user:manage",
+        "careteam:manage",
     }),
     "doctor": frozenset({
         "patient:read", "patient:write", "record:read", "record:write", "record:delete",
-        "document:read", "document:write", "document:delete", "dashboard:read",
+        "document:read", "document:write", "document:delete", "dashboard:read", "careteam:manage", "breakglass",
     }),
-    "nurse": frozenset({"patient:read", "patient:write", "dashboard:read", *_CLINICAL}),
+    "nurse": frozenset({"patient:read", "patient:write", "dashboard:read", "breakglass", *_CLINICAL}),
     # Front desk: demographics and registration only. No clinical content.
-    "receptionist": frozenset({"patient:read", "patient:write", "dashboard:read"}),
+    # Front desk also admits patients and books appointments, so it assigns care teams (without seeing records).
+    "receptionist": frozenset({"patient:read", "patient:write", "dashboard:read", "careteam:manage"}),
 }
 ROLES = tuple(ROLE_PERMISSIONS)
 

@@ -11,6 +11,7 @@ import { Button, Card } from '../../components/ui'
 import { useAsync } from '../../hooks/useAsync'
 import { Page } from '../../layouts/AppShell'
 import { api, errorMessage } from '../../services/api'
+import { useAuth } from '../../services/auth'
 import { shortcuts } from '../../utils/shortcuts'
 
 export function EditPatient() {
@@ -21,6 +22,7 @@ export function EditPatient() {
   const [confirming, setConfirming] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const back = `/staff/patients/${encodeURIComponent(pid)}`
+  const { can } = useAuth()
 
   const remove = async () => {
     setDeleting(true)
@@ -42,7 +44,7 @@ export function EditPatient() {
       {loading && !data ? <ProfileSkeleton /> : error || !data ? <ErrorState error={error} onRetry={reload} /> : (
         <>
           <AddPatientForm
-            initial={data} submitLabel="Save Changes"
+            initial={data} submitLabel="Save Changes" clinical={!!data.access?.clinical}
             onSubmit={async (values) => {
               await api.updatePatient(pid, values)
               toast.success('Patient updated successfully.')
@@ -50,11 +52,11 @@ export function EditPatient() {
               navigate(back, { replace: true })
             }}
           />
-          <Card className="mt-6 border-red-200">
+          {can('patient:delete') && <Card className="mt-6 border-red-200">
             <h2 className="text-lg font-semibold text-red-900">Delete patient</h2>
             <p className="mt-1 text-[15px] text-slate-700">Permanently removes this patient, all of their records and uploaded documents.</p>
             <Button variant="danger" className="mt-3" onClick={() => setConfirming(true)}><Trash2 className="size-4" aria-hidden />Delete Patient</Button>
-          </Card>
+          </Card>}
           <ConfirmDialog
             open={confirming} title="Delete patient?" loading={deleting}
             message={`This will permanently delete ${data.full_name} (${data.patient_id}) and everything on file. This cannot be undone.`}

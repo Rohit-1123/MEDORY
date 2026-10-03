@@ -166,11 +166,11 @@ def timeline(db: Session, patient_id: str, filter_key: str | None, page: int, li
     )
 
 
-def recent_records(db: Session, limit: int) -> list[TimelineItem]:
-    return [to_timeline_item(r, name) for r, name in record_repo.recent_created(db, limit)]
+def recent_records(db: Session, limit: int, visible=None) -> list[TimelineItem]:
+    return [to_timeline_item(r, name) for r, name in record_repo.recent_created(db, limit, visible)]
 
 
-def dashboard(db: Session) -> DashboardStats:
+def dashboard(db: Session, visible=None) -> DashboardStats:
     from sqlalchemy import func, select
 
     from app.models import Patient
@@ -188,7 +188,7 @@ def dashboard(db: Session) -> DashboardStats:
         visits_today=count("consultation"),
         reports_today=count("lab_report", "document"),
         admissions_today=count("admission"),
-        recent_activity=recent_records(db, 8),
+        recent_activity=recent_records(db, 8, visible),
     )
 
 

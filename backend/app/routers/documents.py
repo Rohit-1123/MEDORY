@@ -38,7 +38,7 @@ async def upload_document(
     db: Session = Depends(get_db),
     p: Principal = Depends(require("document:write")),
 ):
-    pid = resolve_patient_id(p, patient_id, "document:write")
+    pid = resolve_patient_id(db, p, patient_id, "document:write")
     data = await _read_limited(file, get_settings().max_upload_bytes)
     doc = document_service.upload_document(
         db, patient_id=pid, record_id=record_id, document_name=document_name,
@@ -53,7 +53,7 @@ async def upload_document(
 def get_document(document_id: int, request: Request, db: Session = Depends(get_db), p: Principal = Depends(get_principal)):
     """Document metadata plus view/download URLs (authenticated app endpoint, or a short-lived R2 URL)."""
     doc = document_service.get_or_404(db, document_id)
-    authorize_record_patient(p, doc.patient_id, "document:read")
+    authorize_record_patient(db, p, doc.patient_id, "document:read")
     audit(db, p, "document.access", request=request, resource_type="document", resource_id=doc.id, patient_id=doc.patient_id)
     return document_service.access(db, document_id)
 
@@ -64,7 +64,7 @@ def document_content(
     p: Principal = Depends(get_principal),
 ):
     doc, data = document_service.read_content(db, document_id)
-    authorize_record_patient(p, doc.patient_id, "document:read")
+    authorize_record_patient(db, p, doc.patient_id, "document:read")
     audit(db, p, "document.download" if download else "document.view", request=request,
           resource_type="document", resource_id=doc.id, patient_id=doc.patient_id)
     disposition = "attachment" if download else "inline"
@@ -83,7 +83,7 @@ def delete_document(
     document_id: int, request: Request, db: Session = Depends(get_db), p: Principal = Depends(get_principal)
 ):
     doc = document_service.get_or_404(db, document_id)
-    authorize_record_patient(p, doc.patient_id, "document:delete")
+    authorize_record_patient(db, p, doc.patient_id, "document:delete")
     pid = doc.patient_id
     document_service.delete_document(db, document_id)
     audit(db, p, "document.delete", request=request, resource_type="document", resource_id=document_id, patient_id=pid)

@@ -8,6 +8,8 @@ from app.config import get_settings
 from app.database import get_db
 from app.errors import AppError
 from app.models import User
+from app.security.access import has_clinical_access, is_clinical
+from app.security.audit import audit
 from app.security.principal import Principal
 from app.security.sessions import load_session
 from app.services import patient_service
@@ -53,6 +55,14 @@ def get_principal(request: Request, db: Session = Depends(get_db)) -> Principal:
         and not request.url.path.startswith("/api/auth")
     ):
         raise AppError(403, "PASSWORD_CHANGE_REQUIRED", "Set a new password before continuing.")
+    if (
+        principal.user
+        and get_settings().require_mfa
+        and not principal.user.mfa_enabled
+        and principal.user.email != "demo@medory.local"
+        and not request.url.path.startswith("/api/auth")
+    ):
+        raise AppError(403, "MFA_SETUP_REQUIRED", "Turn on two-step sign-in before continuing.")
     if request.method not in SAFE_METHODS:
         check_origin(request)
         sent = request.headers.get("x-csrf-token", "")
@@ -76,26 +86,37 @@ def require(permission: str):
     return dependency
 
 
-def resolve_patient_id(p: Principal, raw: str, permission: str) -> str:
+def _check_staff(db: Session, p: Principal, patient_id: str, permission: str) -> None:
+    if not p.can(permission):
+        raise AppError(403, "FORBIDDEN", "You don't have permission to do that.")
+    if is_clinical(permission) and not has_clinical_access(db, p, patient_id):
+        patient_service.get_or_404(db, patient_id)  # staff can search patients anyway: say "not found" plainly
+        audit(db, p, "access.denied", resource_type="patient", resource_id=patient_id, patient_id=patient_id,
+              success=False, detail=permission)
+        raise AppError(
+            403, "CARE_TEAM_REQUIRED",
+            "You're not on this patient's care team. Ask to be assigned, or use emergency access.",
+        )
+
+
+def resolve_patient_id(db: Session, p: Principal, raw: str, permission: str) -> str:
     """
     Authorise access to one patient's data and return the canonical Patient ID.
-    Staff need `permission`; a patient may only READ their own record. A patient probing another ID
-    gets the same 404 as a non-existent ID, so IDs can't be enumerated.
+    Staff need `permission`, and for clinical data an active care-team or emergency grant; a patient may only
+    READ their own record. A patient probing another ID gets the same 404 as a non-existent ID.
     """
     canonical = patient_service.canonical_patient_id(raw) or raw.strip()
     if p.kind == "staff":
-        if not p.can(permission):
-            raise AppError(403, "FORBIDDEN", "You don't have permission to do that.")
+        _check_staff(db, p, canonical, permission)
         return canonical
     if p.patient_id != canonical or not permission.endswith(":read"):
         raise AppError(404, "PATIENT_NOT_FOUND", f"No patient found with ID {raw}.")
     return canonical
 
 
-def authorize_record_patient(p: Principal, patient_id: str, permission: str) -> None:
-    """For endpoints addressed by record/document id: check ownership after loading the row."""
+def authorize_record_patient(db: Session, p: Principal, patient_id: str, permission: str) -> None:
+    """For endpoints addressed by record/document id: check access after loading the row."""
     if p.kind == "staff":
-        if not p.can(permission):
-            raise AppError(403, "FORBIDDEN", "You don't have permission to do that.")
+        _check_staff(db, p, patient_id, permission)
     elif p.patient_id != patient_id or not permission.endswith(":read"):
         raise AppError(404, "RECORD_NOT_FOUND", "That record does not exist or was deleted.")

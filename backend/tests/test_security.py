@@ -8,7 +8,7 @@ from app.main import app
 from app.models import AuthSession
 from app.security.passwords import hash_password, validate_password_strength, verify_password
 from app.utils.dates import utcnow
-from tests.conftest import ADMIN, PDF, STRONG
+from tests.conftest import ADMIN, PATIENT, PDF, STRONG, assign
 
 CONSULT = {"symptoms": "Fever", "diagnosis": "Viral infection"}
 
@@ -119,6 +119,8 @@ def test_delete_permissions(client, staff_client, patient):
     nurse, doctor = staff_client("nurse"), staff_client("doctor")
     assert nurse.delete(f"/api/records/{rec['id']}").status_code == 403
     assert doctor.delete(f"/api/patients/{pid}").status_code == 403
+    assert doctor.delete(f"/api/records/{rec['id']}").status_code == 403  # not on the care team yet
+    assign(client, pid, "doctor@example.org")
     assert doctor.delete(f"/api/records/{rec['id']}").status_code == 204
     assert client.delete(f"/api/patients/{pid}").status_code == 204
 
@@ -226,7 +228,7 @@ def test_audit_trail_records_access_without_leaking_content(client, patient, ano
     pid = patient["patient_id"]
     add_record(client, pid)
     client.get(f"/api/patients/{pid}")
-    client.get(f"/api/patients/search", params={"q": "Rohit"})
+    client.get("/api/patients/search", params={"q": "Rohit"})
     anon.post("/api/auth/login", json={"email": "attacker@example.org", "password": "guessing-guessing"})
     patient_client(patient).get(f"/api/patients/{pid}")
 
@@ -342,6 +344,12 @@ def test_demo_mode_signs_in_with_sample_data_and_is_audited(anon, client):
     anon.headers["X-CSRF-Token"] = staff.json()["csrf_token"]
     assert anon.get("/api/patients").json()["items"]  # sample patients were created
     assert any(e["action"] == "auth.demo_login" for e in client.get("/api/admin/audit").json())
+    sample = anon.get("/api/patients").json()["items"][0]["patient_id"]
+    assert anon.get(f"/api/patients/{sample}/timeline").status_code == 200  # on the sample patients' care teams
+    # ...but never on anyone else's: a patient registered for real stays closed to the demo account.
+    real = client.post("/api/patients", json={**PATIENT, "phone": "9000000009", "consent_confirmed": True}).json()
+    anon.post("/api/auth/demo", json={"kind": "staff"})
+    assert anon.get(f"/api/patients/{real['patient_id']}/timeline").status_code == 403
 
     person = TestClient(app)
     p = person.post("/api/auth/demo", json={"kind": "patient"})

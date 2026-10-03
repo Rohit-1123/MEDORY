@@ -7,6 +7,7 @@ from app.config import get_settings
 from app.errors import AppError, bad_request, not_found
 from app.models import Document, MedicalRecord
 from app.schemas.document import DOCUMENT_TYPES, DocumentAccess
+from app.security.crypto import decrypt_bytes, encrypt_bytes
 from app.services import patient_service, storage_service
 from app.storage import get_storage
 from app.utils.dates import local_today
@@ -40,7 +41,7 @@ def upload_document(
         patient.patient_id, record.record_type if record else "document", document_name, upload.extension
     )
     try:
-        storage.put(key, data, upload.mime_type)
+        storage.put(key, encrypt_bytes(data), upload.mime_type)  # encrypted before it leaves the app
     except Exception as exc:  # noqa: BLE001
         log.exception("Object storage upload failed")
         raise AppError(502, "STORAGE_UNAVAILABLE", "The document could not be stored. Please try again.") from exc
@@ -82,7 +83,7 @@ def access(db: Session, document_id: int) -> DocumentAccess:
         key=doc.storage_key, filename=doc.original_filename, content_type=doc.mime_type,
         ttl_seconds=settings.signed_url_ttl_seconds,
     )
-    # R2: a direct URL that expires in seconds. Database storage: an authenticated app endpoint (no bearer link).
+    # Files are encrypted at rest, so they are always decrypted and streamed by an authenticated app endpoint.
     view = storage.signed_url(download=False, **common) or f"/api/documents/{doc.id}/content"
     download = storage.signed_url(download=True, **common) or f"/api/documents/{doc.id}/content?download=1"
     return DocumentAccess(
@@ -96,7 +97,7 @@ def read_content(db: Session, document_id: int) -> tuple[Document, bytes]:
     stored = get_storage().read(doc.storage_key)
     if stored is None:
         raise not_found("FILE_NOT_FOUND", "The stored file could not be found.")
-    return doc, stored[0]
+    return doc, decrypt_bytes(stored[0])
 
 
 def delete_document(db: Session, document_id: int) -> None:

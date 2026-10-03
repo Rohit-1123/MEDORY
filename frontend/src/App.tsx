@@ -8,7 +8,9 @@ import { PatientHistory } from './pages/patient/History'
 import { PatientHome } from './pages/patient/Home'
 import { PatientLanding } from './pages/patient/Landing'
 import { PatientDocuments, PatientPrescriptions, PatientReports } from './pages/patient/Lists'
+import { PatientPrivacy } from './pages/patient/Privacy'
 import { PatientRecordPage } from './pages/patient/RecordPage'
+import { SharedRecord } from './pages/Shared'
 import { Dashboard } from './pages/staff/Dashboard'
 import { EditPatient } from './pages/staff/EditPatient'
 import { NewPatient } from './pages/staff/NewPatient'
@@ -37,6 +39,7 @@ export default function App() {
         <Route path="/terms" element={<Terms />} />
         <Route path="/staff/login" element={<StaffLogin />} />
         <Route path="/staff/register" element={<StaffRegister />} />
+        <Route path="/share" element={<SharedRecord />} />
 
         <Route path="/staff" element={<RequireStaff><StaffLayout /></RequireStaff>}>
           <Route index element={<Dashboard />} />
@@ -58,6 +61,7 @@ export default function App() {
           <Route path="prescriptions" element={<PatientPrescriptions />} />
           <Route path="documents" element={<PatientDocuments />} />
           <Route path="records/:rid" element={<PatientRecordPage />} />
+          <Route path="privacy" element={<PatientPrivacy />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { OnlineBadge } from '../../components/NetworkStatus'
 import { PageHeader } from '../../components/PageHeader'
 import { PatientCard } from '../../components/PatientCard'
+import { TwoStepCard } from '../../components/TwoStep'
 import { useToast } from '../../components/Toast'
 import { Button, Card, FormError, SectionTitle, TextField, linkButtonClass } from '../../components/ui'
 import { Page } from '../../layouts/AppShell'
@@ -64,12 +65,14 @@ export function Profile() {
   const navigate = useNavigate()
   const user = auth.me.user
   const forced = !!auth.me.must_change_password
+  const mfaForced = !forced && !!auth.me.mfa_setup_required
 
   return (
     <Page className="max-w-3xl">
       <PageHeader title="Profile" subtitle="Hospital Workspace" />
       <div className="space-y-4">
         {forced && <ChangePassword forced />}
+        {mfaForced && <TwoStepCard forced />}
         <Card>
           <SectionTitle>Signed in as</SectionTitle>
           <dl className="space-y-2 text-[16px]">
@@ -84,6 +87,7 @@ export function Profile() {
         </Card>
 
         {!forced && <ChangePassword forced={false} />}
+        {!forced && !mfaForced && <TwoStepCard forced={false} />}
 
         <Card>
           <SectionTitle>Favorite patients</SectionTitle>

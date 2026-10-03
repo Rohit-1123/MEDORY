@@ -27,7 +27,7 @@ def create_prescription(
     payload: PrescriptionCreate, request: Request, db: Session = Depends(get_db),
     p: Principal = Depends(require("record:write")),
 ):
-    resolve_patient_id(p, payload.patient_id, "record:write")
+    resolve_patient_id(db, p, payload.patient_id, "record:write")
     out = prescription_service.create_prescription(
         db, patient_id=payload.patient_id, record_date=payload.record_date, doctor_name=payload.doctor_name,
         department=payload.department, prescription=payload.prescription,
@@ -42,6 +42,6 @@ def get_prescription(
 ):
     """`prescription_id` is the id of the underlying prescription record."""
     out = prescription_service.get_prescription(db, prescription_id)
-    authorize_record_patient(p, out.patient_id, "record:read")
+    authorize_record_patient(db, p, out.patient_id, "record:read")
     audit(db, p, "record.view", request=request, resource_type="prescription", resource_id=out.id, patient_id=out.patient_id)
     return out

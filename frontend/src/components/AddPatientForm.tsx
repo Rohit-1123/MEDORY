@@ -11,6 +11,8 @@ interface Props {
   initial?: Patient
   submitLabel: string
   onSubmit: (values: PatientInput, consent: boolean) => Promise<void>
+  /** False when the viewer can't see this patient's clinical data: those fields are hidden (the server ignores them). */
+  clinical?: boolean
 }
 
 const PHONE = /^\+?\d{7,15}$/
@@ -18,7 +20,7 @@ const cleanPhone = (v: string) => v.replace(/[\s\-().]/g, '')
 const nullable = (v: string) => v.trim() || null
 
 /** Used for both "New Patient" and editing an existing profile. */
-export function AddPatientForm({ initial, submitLabel, onSubmit }: Props) {
+export function AddPatientForm({ initial, submitLabel, onSubmit, clinical = true }: Props) {
   const [v, setV] = useState({
     full_name: initial?.full_name ?? '',
     date_of_birth: initial?.date_of_birth ?? '',
@@ -97,7 +99,7 @@ export function AddPatientForm({ initial, submitLabel, onSubmit }: Props) {
         <TextField label="Phone Number" type="tel" inputMode="tel" required value={v.phone} onChange={set('phone')} error={errors.phone} hint="Used to find this patient later." autoComplete="off" />
       </Card>
 
-      <Card className="space-y-4">
+      {clinical && <Card className="space-y-4">
         <h2 className="text-lg font-semibold">Medical Information</h2>
         <SelectField label="Blood Group" value={v.blood_group} onChange={set('blood_group')}>
           <option value="">Not recorded</option>
@@ -106,7 +108,7 @@ export function AddPatientForm({ initial, submitLabel, onSubmit }: Props) {
         <TextArea label="Allergies" value={v.allergies} onChange={set('allergies')} hint="Leave blank if none known." rows={2} />
         <TextArea label="Existing Conditions" value={v.conditions} onChange={set('conditions')} rows={2} />
         <TextArea label="Current Medications" value={v.current_medications} onChange={set('current_medications')} hint="One per line." rows={3} />
-      </Card>
+      </Card>}
 
       <Card className="space-y-4">
         <h2 className="text-lg font-semibold">Contact</h2>

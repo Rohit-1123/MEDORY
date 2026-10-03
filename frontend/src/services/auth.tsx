@@ -97,7 +97,9 @@ export function RequireStaff({ children, permission }: { children: ReactNode; pe
   const loc = useLocation()
   if (loading) return <div className="mx-auto max-w-xl p-6"><ProfileSkeleton /></div>
   if (!isStaff) return <Navigate to={`/staff/login?next=${encodeURIComponent(loc.pathname + loc.search)}`} replace />
-  if (me.must_change_password && loc.pathname !== '/staff/profile') return <Navigate to="/staff/profile" replace />
+  if ((me.must_change_password || me.mfa_setup_required) && loc.pathname !== '/staff/profile') {
+    return <Navigate to="/staff/profile" replace />
+  }
   if (permission && !can(permission)) return <Navigate to="/staff" replace />
   return <>{children}</>
 }

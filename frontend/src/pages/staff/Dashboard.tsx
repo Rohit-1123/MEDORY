@@ -4,9 +4,10 @@ import { DashboardStats } from '../../components/DashboardStats'
 import { ListSkeleton } from '../../components/LoadingSkeleton'
 import { PatientCard } from '../../components/PatientCard'
 import { PatientSearch } from '../../components/PatientSearch'
-import { Card, SectionTitle, linkButtonClass } from '../../components/ui'
+import { Badge, Card, SectionTitle, linkButtonClass } from '../../components/ui'
 import { useAsync } from '../../hooks/useAsync'
-import { api } from '../../services/api'
+import { api, errorMessage } from '../../services/api'
+import { mediumDate, timeLeft } from '../../utils/format'
 import { Page } from '../../layouts/AppShell'
 import { Logo } from '../../components/Logo'
 import { useShortcuts } from '../../utils/shortcuts'
@@ -52,6 +53,39 @@ function RecentPatients() {
   )
 }
 
+/** The clinician's worklist: patients they're on the care team for (or have emergency access to) right now. */
+function MyPatients() {
+  const { data, error } = useAsync(() => api.myPatients(), [])
+  return (
+    <section>
+      <SectionTitle>My Patients</SectionTitle>
+      {error ? <p className="text-[15px] text-red-700">{errorMessage(error)}</p> : !data ? (
+        <ListSkeleton rows={2} label="Loading your patients" />
+      ) : data.length === 0 ? (
+        <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-5 text-center text-[15px] text-slate-600">
+          You aren’t on any care team right now. The front desk or a colleague adds you when you take on a patient.
+        </p>
+      ) : (
+        <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
+          {data.map((p) => (
+            <li key={p.patient_id}>
+              <Link to={workspaceHref(p.patient_id)} className="flex min-h-14 items-center justify-between gap-3 px-4 py-2 hover:bg-slate-50">
+                <span className="min-w-0">
+                  <span className="block truncate font-semibold text-slate-900">{p.full_name}</span>
+                  <span className="font-mono text-[13px] text-slate-500">{p.patient_id}</span>
+                </span>
+                {p.kind === 'emergency'
+                  ? <Badge tone="red">Emergency · ends {timeLeft(p.expires_at)}</Badge>
+                  : <span className="shrink-0 text-[13px] text-slate-500">until {mediumDate(p.expires_at)}</span>}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
 function QuickActions() {
   const { can } = useAuth()
   return (
@@ -70,6 +104,7 @@ function QuickActions() {
 }
 
 export function Dashboard() {
+  const { can } = useAuth()
   return (
     <Page className="max-w-3xl">
       <header className="mb-5 flex items-center justify-between lg:hidden">
@@ -83,6 +118,7 @@ export function Dashboard() {
           whenEmpty={
             <div className="space-y-7 pt-2">
               <QuickActions />
+              {can('record:read') && <MyPatients />}
               <section>
                 <SectionTitle>Today&apos;s Activity</SectionTitle>
                 <DashboardStats />

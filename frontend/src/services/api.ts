@@ -1,5 +1,18 @@
 import type {
+  AccessLogEntry,
   AuditEntry,
+  AuditVerify,
+  BreakGlassEvent,
+  CareGrant,
+  Clinician,
+  ConsentPurpose,
+  Consents,
+  MfaChallenge,
+  MyCareTeamMember,
+  MyPatient,
+  RecordType,
+  ShareLink,
+  SharedView,
   DashboardStats,
   DataRequestRow,
   Me,
@@ -61,7 +74,7 @@ function toError(status: number, body: unknown): ApiError {
   return new ApiError(status, b.error ?? 'HTTP_ERROR', b.message ?? 'Something went wrong. Please try again.')
 }
 
-const AUTH_PATHS = ['/auth/login', '/auth/patient-login', '/auth/me', '/auth/logout']
+const AUTH_PATHS = ['/auth/login', '/auth/login/mfa', '/auth/patient-login', '/auth/me', '/auth/logout', '/share/open', '/share/document']
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   let res: Response
@@ -118,7 +131,11 @@ export const api = {
 
   // auth
   me: () => request<Me>('/auth/me'),
-  login: (email: string, password: string) => request<Me>('/auth/login', json('POST', { email, password })),
+  login: (email: string, password: string) => request<Me | MfaChallenge>('/auth/login', json('POST', { email, password })),
+  loginMfa: (ticket: string, code: string) => request<Me>('/auth/login/mfa', json('POST', { ticket, code })),
+  mfaSetup: () => request<{ secret: string; otpauth_uri: string }>('/auth/mfa/setup', { method: 'POST' }),
+  mfaEnable: (code: string) => request<Me>('/auth/mfa/enable', json('POST', { code })),
+  mfaDisable: (password: string) => request<Me>('/auth/mfa/disable', json('POST', { password })),
   patientLogin: (patient_id: string, date_of_birth: string, phone_last4: string) =>
     request<Me>('/auth/patient-login', json('POST', { patient_id, date_of_birth, phone_last4 })),
   demoLogin: (kind: 'staff' | 'patient') => request<Me>('/auth/demo', json('POST', { kind })),
@@ -128,9 +145,45 @@ export const api = {
   changePassword: (current_password: string, new_password: string) =>
     request<{ ok: boolean }>('/auth/change-password', json('POST', { current_password, new_password })),
 
+  // care team & emergency access
+  careTeam: (pid: string) => request<CareGrant[]>(`/patients/${encodeURIComponent(pid)}/care-team`),
+  assignCare: (pid: string, user_id: number, reason?: string, days?: number) =>
+    request<CareGrant>(`/patients/${encodeURIComponent(pid)}/care-team`, json('POST', { user_id, reason: reason || undefined, days })),
+  removeCare: (pid: string, grantId: number) =>
+    request<void>(`/patients/${encodeURIComponent(pid)}/care-team/${grantId}`, { method: 'DELETE' }),
+  breakGlass: (pid: string, reason: string) =>
+    request<CareGrant>(`/patients/${encodeURIComponent(pid)}/break-glass`, json('POST', { reason })),
+  myPatients: () => request<MyPatient[]>('/care/my-patients'),
+  clinicians: () => request<Clinician[]>('/care/clinicians'),
+
+  // consent (staff view)
+  patientConsents: (pid: string) => request<Consents>(`/patients/${encodeURIComponent(pid)}/consents`),
+  recordConsent: (pid: string, purpose: ConsentPurpose, action: 'grant' | 'withdraw') =>
+    request<Consents>(`/patients/${encodeURIComponent(pid)}/consents`, json('POST', { purpose, action })),
+
   // patient rights
   requestData: (kind: 'correction' | 'deletion', message: string) =>
     request<{ id: number }>('/me/requests', json('POST', { kind, message })),
+  myConsents: () => request<Consents>('/me/consents'),
+  setMyConsent: (purpose: ConsentPurpose, action: 'grant' | 'withdraw') =>
+    request<Consents>('/me/consents', json('POST', { purpose, action })),
+  myShares: () => request<ShareLink[]>('/me/shares'),
+  createShare: (d: { recipient?: string; hours: number; record_types: RecordType[] }) =>
+    request<{ code: string; share: ShareLink }>('/me/shares', json('POST', d)),
+  revokeShare: (id: number) => request<void>(`/me/shares/${id}`, { method: 'DELETE' }),
+  myCareTeam: () => request<MyCareTeamMember[]>('/me/care-team'),
+  myAccessLog: (before_id?: number) => request<AccessLogEntry[]>(`/me/access-log?${qs({ before_id })}`),
+
+  // outside clinician with a share code (no account)
+  openShare: (code: string) => request<SharedView>('/share/open', json('POST', { code })),
+  sharedDocument: async (code: string, document_id: number): Promise<Blob> => {
+    const res = await fetch(`${BASE}/share/document`, {
+      method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code, document_id }),
+    })
+    if (!res.ok) throw toError(res.status, await parse(res))
+    return res.blob()
+  },
 
   // admin
   users: () => request<StaffUser[]>('/admin/users'),
@@ -144,6 +197,11 @@ export const api = {
     request<AuditEntry[]>(`/admin/audit?${qs({ limit: 50, ...params, failures_only: params.failures_only ? 'true' : undefined })}`),
   dataRequests: (status?: string) => request<DataRequestRow[]>(`/admin/data-requests?${qs({ status })}`),
   resolveDataRequest: (id: number) => request<DataRequestRow>(`/admin/data-requests/${id}/resolve`, { method: 'POST' }),
+  resetMfa: (id: number) => request<void>(`/admin/users/${id}/reset-mfa`, { method: 'POST' }),
+  verifyAudit: () => request<AuditVerify>('/admin/audit/verify'),
+  breakGlassEvents: (pending: boolean) => request<BreakGlassEvent[]>(`/admin/break-glass?${qs({ pending: String(pending) })}`),
+  reviewBreakGlass: (id: number, outcome: 'justified' | 'concern', note?: string) =>
+    request<BreakGlassEvent>(`/admin/break-glass/${id}/review`, json('POST', { outcome, note: note || undefined })),
 }
 
 export interface UploadFields {

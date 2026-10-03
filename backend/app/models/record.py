@@ -1,9 +1,10 @@
 from datetime import date, datetime
 
-from sqlalchemy import JSON, Date, DateTime, ForeignKey, Index, String, Text
+from sqlalchemy import Date, DateTime, ForeignKey, Index, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
+from app.security.crypto import EncryptedJSON, EncryptedText
 from app.utils.dates import utcnow
 
 CASCADE = {"ondelete": "CASCADE"}
@@ -20,7 +21,7 @@ class MedicalRecord(Base):
     record_date: Mapped[date] = mapped_column(Date, index=True)
     doctor_name: Mapped[str | None] = mapped_column(String(120))
     department: Mapped[str | None] = mapped_column(String(120))
-    description: Mapped[str | None] = mapped_column(Text)
+    description: Mapped[str | None] = mapped_column(EncryptedText)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
 
@@ -48,10 +49,10 @@ class Consultation(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     record_id: Mapped[int] = mapped_column(ForeignKey("medical_records.id", **CASCADE), unique=True)
-    symptoms: Mapped[str | None] = mapped_column(Text)
-    diagnosis: Mapped[str | None] = mapped_column(Text)
-    clinical_notes: Mapped[str | None] = mapped_column(Text)
-    follow_up: Mapped[str | None] = mapped_column(Text)
+    symptoms: Mapped[str | None] = mapped_column(EncryptedText)
+    diagnosis: Mapped[str | None] = mapped_column(EncryptedText)
+    clinical_notes: Mapped[str | None] = mapped_column(EncryptedText)
+    follow_up: Mapped[str | None] = mapped_column(EncryptedText)
 
     record = relationship("MedicalRecord", back_populates="consultation")
 
@@ -62,7 +63,7 @@ class Prescription(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     record_id: Mapped[int] = mapped_column(ForeignKey("medical_records.id", **CASCADE), unique=True)
     doctor_name: Mapped[str | None] = mapped_column(String(120))
-    notes: Mapped[str | None] = mapped_column(Text)
+    notes: Mapped[str | None] = mapped_column(EncryptedText)
 
     record = relationship("MedicalRecord", back_populates="prescription")
     medicines = relationship(
@@ -93,8 +94,8 @@ class LabReport(Base):
     laboratory_name: Mapped[str | None] = mapped_column(String(160))
     test_name: Mapped[str | None] = mapped_column(String(160))
     # [{"name": "Hemoglobin", "value": "13.8 g/dL", "reference": "13-17"}]
-    results: Mapped[list | None] = mapped_column(JSON)
-    notes: Mapped[str | None] = mapped_column(Text)
+    results: Mapped[list | None] = mapped_column(EncryptedJSON)
+    notes: Mapped[str | None] = mapped_column(EncryptedText)
 
     record = relationship("MedicalRecord", back_populates="lab_report")
 
@@ -107,8 +108,8 @@ class Admission(Base):
     admission_date: Mapped[date] = mapped_column(Date)
     discharge_date: Mapped[date | None] = mapped_column(Date)
     department: Mapped[str | None] = mapped_column(String(120))
-    reason: Mapped[str | None] = mapped_column(Text)
-    diagnosis: Mapped[str | None] = mapped_column(Text)
+    reason: Mapped[str | None] = mapped_column(EncryptedText)
+    diagnosis: Mapped[str | None] = mapped_column(EncryptedText)
     doctor_name: Mapped[str | None] = mapped_column(String(120))
 
     record = relationship("MedicalRecord", back_populates="admission")
