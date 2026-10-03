@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 import pytest
+from sqlalchemy import text
 from fastapi.testclient import TestClient
 
 from app.database import SessionLocal
@@ -357,6 +358,24 @@ def test_demo_mode_signs_in_with_sample_data_and_is_audited(anon, client):
     person.headers["X-CSRF-Token"] = p.json()["csrf_token"]
     assert person.get(f"/api/patients/{p.json()['patient_id']}").status_code == 200
     assert person.get("/api/patients").status_code == 403  # still just a patient
+
+
+def test_weak_bootstrap_password_fails_with_a_clear_message(monkeypatch):
+    """A deployer sees what to fix in the platform log, not a traceback of an API error."""
+    from dataclasses import replace
+
+    import app.security.bootstrap as bootstrap
+    from app.config import get_settings
+
+    with SessionLocal() as db:  # bootstrap only runs on an empty user table
+        db.query(AuthSession).delete()
+        db.execute(text("DELETE FROM users"))
+        db.commit()
+    prod = replace(get_settings(), app_env="production", demo_mode=False, admin_email="admin@hospital.org",
+                   admin_password="Admin-Password-2026")
+    monkeypatch.setattr(bootstrap, "get_settings", lambda: prod)
+    with pytest.raises(RuntimeError, match="ADMIN_PASSWORD is not accepted: Password must not contain your email name"):
+        bootstrap.ensure_first_admin()
 
 
 def test_demo_mode_off_disables_the_bypass_and_the_account(anon, monkeypatch):
