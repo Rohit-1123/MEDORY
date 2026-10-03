@@ -8,14 +8,16 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.database import get_db
 from app.errors import AppError, not_found
-from app.models import AccessGrant, AuditLog, DataRequest, User
+from app.models import AccessGrant, AuditLog, DataRequest, Document, MedicalRecord, User
 from app.security.audit import audit, verify_chain
 from app.security.deps import require
 from app.security.passwords import hash_password, validate_password_strength
 from app.security.principal import ROLES, Principal
 from app.security.sessions import destroy_user_sessions
+from app.services import document_service, patient_service, record_service
 from app.utils.dates import utcnow
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -275,3 +277,56 @@ def review_break_glass(
     audit(db, p, "access.break_glass_review", request=request, resource_type="access_grant", resource_id=g.id,
           patient_id=g.patient_id, detail=payload.outcome)
     return _bg_out(g, db.get(User, g.user_id).name)
+
+
+# ---- Deleted records & files (soft delete) and retention ------------------------------------------------
+class DeletedItemOut(BaseModel):
+    kind: str  # record | document
+    id: int
+    patient_id: str
+    title: str
+    record_type: str | None
+    deleted_at: datetime
+    deleted_by: str | None
+    reason: str | None
+
+
+@router.get("/deleted", response_model=list[DeletedItemOut])
+def deleted_items(db: Session = Depends(get_db), _: Principal = Depends(require("record:restore"))):
+    """Deleted records and files still held for the retention period (newest first). Titles only, no clinical detail."""
+    records = db.scalars(
+        select(MedicalRecord).where(MedicalRecord.deleted_at.isnot(None))
+        .order_by(MedicalRecord.deleted_at.desc()).limit(200).execution_options(include_deleted=True)
+    ).all()
+    # Files deleted together with their record are restored with it: list only files deleted on their own.
+    docs = db.scalars(
+        select(Document).where(Document.deleted_at.isnot(None))
+        .order_by(Document.deleted_at.desc()).limit(200).execution_options(include_deleted=True)
+    ).all()
+    record_deleted = {r.id: r.deleted_at for r in records}
+    items = [DeletedItemOut(kind="record", id=r.id, patient_id=r.patient_id, title=r.title, record_type=r.record_type,
+                            deleted_at=r.deleted_at, deleted_by=r.deleted_by, reason=r.delete_reason) for r in records]
+    items += [DeletedItemOut(kind="document", id=d.id, patient_id=d.patient_id, title=d.document_name, record_type=None,
+                             deleted_at=d.deleted_at, deleted_by=d.deleted_by, reason=None)
+              for d in docs if record_deleted.get(d.record_id) != d.deleted_at]
+    return sorted(items, key=lambda i: i.deleted_at, reverse=True)
+
+
+@router.post("/deleted/{kind}/{item_id}/restore", status_code=204)
+def restore_item(
+    kind: Literal["record", "document"], item_id: int, request: Request, db: Session = Depends(get_db),
+    p: Principal = Depends(require("record:restore")),
+):
+    if kind == "record":
+        record = record_service.restore_record(db, item_id, by=p.display)
+        pid, rtype = record.patient_id, record.record_type
+    else:
+        doc = document_service.restore_document(db, item_id)
+        pid, rtype = doc.patient_id, "document"
+    audit(db, p, f"{kind}.restore", request=request, resource_type=rtype, resource_id=item_id, patient_id=pid)
+
+
+@router.get("/retention")
+def retention(db: Session = Depends(get_db), _: Principal = Depends(require("patient:delete"))):
+    """Patients whose retention period has ended: candidates for erasure. Nothing is erased automatically."""
+    return {"retention_years": get_settings().retention_years, "patients": patient_service.retention_report(db)}

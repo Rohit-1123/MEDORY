@@ -8,9 +8,9 @@ from app.errors import AppError, bad_request, not_found
 from app.models import Document, MedicalRecord
 from app.schemas.document import DOCUMENT_TYPES, DocumentAccess
 from app.security.crypto import decrypt_bytes, encrypt_bytes
-from app.services import patient_service, storage_service
+from app.services import patient_service, record_service, storage_service
 from app.storage import get_storage
-from app.utils.dates import local_today
+from app.utils.dates import local_today, utcnow
 
 log = logging.getLogger("medory.documents")
 
@@ -100,21 +100,31 @@ def read_content(db: Session, document_id: int) -> tuple[Document, bytes]:
     return doc, decrypt_bytes(stored[0])
 
 
-def delete_document(db: Session, document_id: int) -> None:
+def delete_document(db: Session, document_id: int, by: str = "system") -> None:
+    """Soft delete: the file is kept (retention) and an administrator can restore it."""
     doc = get_or_404(db, document_id)
-    key, record_id = doc.storage_key, doc.record_id
-    db.delete(doc)
-    db.flush()
-    # A standalone "document" event with no files left is meaningless: remove it too.
-    if record_id is not None:
-        record = db.get(MedicalRecord, record_id)
-        if record and record.record_type == "document" and not record.documents:
-            db.delete(record)
+    doc.deleted_at, doc.deleted_by = utcnow(), by[:200]
     db.commit()
-    try:
-        get_storage().delete(key)
-    except Exception:  # noqa: BLE001
-        log.exception("Could not delete stored object %s", key)
+    # A standalone "document" event with no files left is meaningless: hide it too.
+    if doc.record_id is not None:
+        record = db.get(MedicalRecord, doc.record_id)
+        if record and record.record_type == "document" and not any(d.deleted_at is None for d in record.documents):
+            record_service.delete_record(db, record.id, by, "Last file deleted")
+
+
+def restore_document(db: Session, document_id: int) -> Document:
+    doc = db.scalar(
+        select(Document).where(Document.id == document_id, Document.deleted_at.isnot(None))
+        .execution_options(include_deleted=True)
+    )
+    if doc is None:
+        raise not_found("DOCUMENT_NOT_FOUND", "No deleted document with that id.")
+    record = db.scalar(select(MedicalRecord).where(MedicalRecord.id == doc.record_id).execution_options(include_deleted=True))
+    if record is not None and record.deleted_at is not None:
+        raise AppError(409, "RECORD_DELETED", "Restore the record this file belongs to first.")
+    doc.deleted_at, doc.deleted_by = None, None
+    db.commit()
+    return doc
 
 
 def list_for_patient(db: Session, patient_id: str) -> list[Document]:

@@ -130,6 +130,20 @@ class RecordCreate(RecordBase):
 class RecordUpdate(RecordBase):
     """record_type and patient_id are immutable; send the detail block matching the record's type."""
 
+    # Why the record is being amended; kept with the previous version in the amendment history.
+    amend_reason: str | None = Field(default=None, max_length=300)
+
+
+class RecordVersionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    version: int
+    action: str
+    at: datetime
+    by: str
+    reason: str | None
+    snapshot: dict
+
 
 # ---- output ----------------------------------------------------------------------------------
 

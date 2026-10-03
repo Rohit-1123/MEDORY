@@ -162,7 +162,7 @@ def test_reading_a_share_with_many_files_is_not_throttled(client, patient, patie
 def test_deleting_a_patient_removes_their_grants_consents_and_shares(client, patient, patient_client):
     pid = patient["patient_id"]
     code = share(patient_client(patient))["code"]
-    assert client.delete(f"/api/patients/{pid}").status_code == 204
+    assert client.delete(f"/api/patients/{pid}?reason=registered_in_error").status_code == 204
     with SessionLocal() as db:
         left = [db.execute(text(f"SELECT COUNT(*) FROM {t}")).scalar() for t in ("access_grants", "consent_events", "share_links")]
     assert left == [0, 0, 0]

@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.database import get_db
 from app.schemas.document import DocumentOut
 from app.schemas.patient import PatientAccess, PatientCreate, PatientDetail, PatientOut, PatientPage, PatientWrite
@@ -10,6 +11,7 @@ from app.security.audit import audit
 from app.security.deps import get_principal, require, resolve_patient_id
 from app.security.principal import Principal
 from app.services import consent_service, document_service, patient_service, record_service
+from app.utils.dates import local_today
 
 router = APIRouter(prefix="/patients", tags=["patients"])
 
@@ -87,13 +89,29 @@ def update_patient(
 
 @router.delete("/{patient_id}", status_code=204)
 def delete_patient(
-    patient_id: str, request: Request, db: Session = Depends(get_db),
-    p: Principal = Depends(require("patient:delete")),
+    patient_id: str, request: Request,
+    reason: str = Query(..., description="registered_in_error | retention_expired | legal_order"),
+    note: str | None = Query(None, max_length=300),
+    db: Session = Depends(get_db), p: Principal = Depends(require("patient:delete")),
 ):
+    """Permanent erasure, with a reason. Blocked while the legal retention period runs (unless registered in error
+    or ordered by a court/regulator)."""
     pid = resolve_patient_id(db, p, patient_id, "patient:delete")
-    patient_service.delete_patient(db, pid)
-    audit(db, p, "patient.delete", request=request, resource_type="patient", resource_id=pid, patient_id=pid)
+    patient_service.delete_patient(db, pid, reason, note)
+    audit(db, p, "patient.delete", request=request, resource_type="patient", resource_id=pid, patient_id=pid,
+          detail=f"reason={reason}" + (f" note={note.strip()[:200]}" if note else ""))
     return Response(status_code=204)
+
+
+@router.get("/{patient_id}/retention")
+def patient_retention(patient_id: str, db: Session = Depends(get_db), p: Principal = Depends(require("patient:delete"))):
+    """When this record may be erased under the retention policy (shown before deleting)."""
+    pid = resolve_patient_id(db, p, patient_id, "patient:delete")
+    patient = patient_service.get_or_404(db, pid)
+    until = patient_service.retention_until(db, patient)
+    return {"last_activity": patient_service.last_activity(db, patient), "retention_until": until,
+            "retention_years": get_settings().retention_years, "expired": until <= local_today(),
+            "reasons": patient_service.ERASE_REASONS}
 
 
 @router.get("/{patient_id}/timeline", response_model=TimelinePage)

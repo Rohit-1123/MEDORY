@@ -18,7 +18,7 @@ def test_create_patient_generates_sequential_ids(client, make_patient):
 
 def test_patient_ids_are_never_reused(client, make_patient):
     first = make_patient()
-    assert client.delete(f"/api/patients/{first['patient_id']}").status_code == 204
+    assert client.delete(f"/api/patients/{first['patient_id']}?reason=registered_in_error").status_code == 204
     second = make_patient()
     assert second["patient_id"] != first["patient_id"]
 

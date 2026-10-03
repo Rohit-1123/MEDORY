@@ -8,7 +8,7 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
     "admin": frozenset({
         "patient:read", "patient:write", "patient:delete", "record:read", "record:write", "record:delete",
         "document:read", "document:write", "document:delete", "dashboard:read", "audit:read", "user:manage",
-        "careteam:manage",
+        "careteam:manage", "record:restore",
     }),
     "doctor": frozenset({
         "patient:read", "patient:write", "record:read", "record:write", "record:delete",
@@ -39,6 +39,11 @@ class Principal:
     @property
     def actor_id(self) -> str:
         return str(self.user.id) if self.user else (self.patient_id or "")
+
+    @property
+    def display(self) -> str:
+        """Shown in clinical history (amendments, deletions): name and role, no email."""
+        return f"{self.user.name} ({self.user.role})" if self.user else "Patient"
 
     @property
     def label(self) -> str:

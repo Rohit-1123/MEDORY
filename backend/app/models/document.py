@@ -28,6 +28,8 @@ class Document(Base):
     file_size: Mapped[int] = mapped_column(Integer)
     description: Mapped[str | None] = mapped_column(EncryptedText)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime, index=True)  # soft delete, like records
+    deleted_by: Mapped[str | None] = mapped_column(String(200))
 
     patient = relationship("Patient", back_populates="documents")
     record = relationship("MedicalRecord", back_populates="documents")

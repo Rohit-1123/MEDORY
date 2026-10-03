@@ -52,6 +52,12 @@ export function PatientOverview({ patient, variant = 'staff', showClinical = tru
           <dl className="mt-3 grid gap-1 border-t border-slate-100 pt-3 text-[14px] text-slate-700">
             <div className="flex gap-1.5"><dt className="text-slate-500">Phone:</dt><dd className="font-medium">{patient.phone}</dd></div>
             <div className="flex gap-1.5"><dt className="text-slate-500">Born:</dt><dd className="font-medium">{longDate(patient.date_of_birth)}</dd></div>
+            {patient.abha_number && (
+              <div className="flex gap-1.5"><dt className="text-slate-500">ABHA:</dt>
+                {/* Masked on screen (shoulder-surfing); the full number is in Edit. */}
+                <dd className="font-mono font-medium">XX-XXXX-XXXX-{patient.abha_number.slice(-4)}{patient.abha_address && <span className="font-sans text-slate-500"> · {patient.abha_address}</span>}</dd>
+              </div>
+            )}
             {patient.address && <div className="flex gap-1.5"><dt className="shrink-0 text-slate-500">Address:</dt><dd className="font-medium">{patient.address}</dd></div>}
             {patient.emergency_contact_name && (
               <div className="flex gap-1.5">

@@ -64,6 +64,7 @@ class Settings:
     break_glass_minutes: int
     privacy_notice_version: str
     share_max_hours: int
+    retention_years: int
 
     @property
     def max_upload_bytes(self) -> int:
@@ -128,4 +129,7 @@ def get_settings() -> Settings:
         # Bump when the privacy notice changes: consents record which version the patient saw.
         privacy_notice_version=os.environ.get("PRIVACY_NOTICE_VERSION", "2026-10"),
         share_max_hours=_int("SHARE_MAX_HOURS", 168),
+        # How long a patient's record must be kept after their last activity before it may be erased. Laws differ
+        # (India: 3+ years under MCI rules, often longer by state or for medico-legal cases; US: by state). Ask counsel.
+        retention_years=_int("RETENTION_YEARS", 10),
     )

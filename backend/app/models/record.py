@@ -24,6 +24,11 @@ class MedicalRecord(Base):
     description: Mapped[str | None] = mapped_column(EncryptedText)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+    # Soft delete: records are never destroyed by clinical staff (medical-records retention). Hidden from every
+    # query by default (see models/__init__.py); administrators can list and restore them.
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime, index=True)
+    deleted_by: Mapped[str | None] = mapped_column(String(200))
+    delete_reason: Mapped[str | None] = mapped_column(EncryptedText)
 
     patient = relationship("Patient", back_populates="records")
     consultation = relationship(
@@ -113,3 +118,21 @@ class Admission(Base):
     doctor_name: Mapped[str | None] = mapped_column(String(120))
 
     record = relationship("MedicalRecord", back_populates="admission")
+
+
+class RecordVersion(Base):
+    """
+    Amendment history: the full record as it was before each change (edit, delete, restore). Clinical records are
+    corrected, never silently overwritten. Snapshots are encrypted like the record itself.
+    """
+
+    __tablename__ = "record_versions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    record_id: Mapped[int] = mapped_column(ForeignKey("medical_records.id", **CASCADE), index=True)
+    version: Mapped[int] = mapped_column()
+    action: Mapped[str] = mapped_column(String(10))  # update | delete | restore
+    snapshot: Mapped[dict] = mapped_column(EncryptedJSON)
+    at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    by: Mapped[str] = mapped_column(String(200))
+    reason: Mapped[str | None] = mapped_column(EncryptedText)

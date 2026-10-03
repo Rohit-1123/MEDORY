@@ -21,6 +21,8 @@ export interface PatientInput {
   allergies: string | null
   conditions: string | null
   current_medications: string | null
+  abha_number?: string | null
+  abha_address?: string | null
 }
 
 export interface Patient extends PatientInput {
@@ -148,6 +150,7 @@ export interface MedicalRecord {
 
 /** Body for POST /records and PUT /records/{id}. */
 export interface RecordPayload {
+  amend_reason?: string
   patient_id?: string
   record_type?: RecordType
   record_date: string
@@ -357,4 +360,41 @@ export interface MfaChallenge {
   authenticated: false
   mfa_required: true
   mfa_ticket: string
+}
+
+// ---- Compliance: amendment history, deleted items, retention -------------------------------------
+
+export interface RecordVersion {
+  version: number
+  action: 'update' | 'delete' | 'restore'
+  at: string
+  by: string
+  reason: string | null
+  snapshot: MedicalRecord
+}
+
+export interface DeletedItem {
+  kind: 'record' | 'document'
+  id: number
+  patient_id: string
+  title: string
+  record_type: RecordType | null
+  deleted_at: string
+  deleted_by: string | null
+  reason: string | null
+}
+
+export type EraseReason = 'registered_in_error' | 'retention_expired' | 'legal_order'
+
+export interface RetentionInfo {
+  last_activity: string
+  retention_until: string
+  retention_years: number
+  expired: boolean
+  reasons: Record<EraseReason, string>
+}
+
+export interface RetentionReport {
+  retention_years: number
+  patients: { patient_id: string; full_name: string; last_activity: string; retention_until: string }[]
 }

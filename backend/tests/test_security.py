@@ -81,9 +81,9 @@ def test_writes_need_the_csrf_token(client, patient):
                    ("full_name", "date_of_birth", "gender", "phone")})
     assert r.status_code == 403 and r.json()["error"] == "CSRF_FAILED"
     client.headers["X-CSRF-Token"] = "wrong"
-    assert client.delete(f"/api/patients/{patient['patient_id']}").json()["error"] == "CSRF_FAILED"
+    assert client.delete(f"/api/patients/{patient['patient_id']}?reason=registered_in_error").json()["error"] == "CSRF_FAILED"
     client.headers["X-CSRF-Token"] = token
-    assert client.delete(f"/api/patients/{patient['patient_id']}").status_code == 204
+    assert client.delete(f"/api/patients/{patient['patient_id']}?reason=registered_in_error").status_code == 204
 
 
 def test_cross_site_origin_is_rejected(client, anon):
@@ -118,11 +118,11 @@ def test_delete_permissions(client, staff_client, patient):
     rec = add_record(client, pid)
     nurse, doctor = staff_client("nurse"), staff_client("doctor")
     assert nurse.delete(f"/api/records/{rec['id']}").status_code == 403
-    assert doctor.delete(f"/api/patients/{pid}").status_code == 403
+    assert doctor.delete(f"/api/patients/{pid}?reason=registered_in_error").status_code == 403
     assert doctor.delete(f"/api/records/{rec['id']}").status_code == 403  # not on the care team yet
     assign(client, pid, "doctor@example.org")
     assert doctor.delete(f"/api/records/{rec['id']}").status_code == 204
-    assert client.delete(f"/api/patients/{pid}").status_code == 204
+    assert client.delete(f"/api/patients/{pid}?reason=registered_in_error").status_code == 204
 
 
 def test_only_admin_reaches_admin_endpoints(staff_client):
@@ -178,7 +178,7 @@ def test_patient_cannot_write_search_or_administer(client, patient, patient_clie
                                          "consultation": CONSULT}).status_code == 403
     assert me.put(f"/api/patients/{pid}", json={"full_name": "Hacked Name", "date_of_birth": "2006-03-14",
                                                 "gender": "Male", "phone": "9876543210"}).status_code == 404
-    assert me.delete(f"/api/patients/{pid}").status_code == 403
+    assert me.delete(f"/api/patients/{pid}?reason=registered_in_error").status_code == 403
 
 
 def test_patient_documents_are_scoped_and_authenticated(client, make_patient, patient, patient_client, anon):

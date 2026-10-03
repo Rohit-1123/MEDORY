@@ -33,6 +33,8 @@ export function AddPatientForm({ initial, submitLabel, onSubmit, clinical = true
     address: initial?.address ?? '',
     emergency_contact_name: initial?.emergency_contact_name ?? '',
     emergency_contact_phone: initial?.emergency_contact_phone ?? '',
+    abha_number: initial?.abha_number ?? '',
+    abha_address: initial?.abha_address ?? '',
   })
   const [consent, setConsent] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -50,6 +52,10 @@ export function AddPatientForm({ initial, submitLabel, onSubmit, clinical = true
     if (!PHONE.test(cleanPhone(v.phone))) e.phone = 'Enter a valid phone number (7–15 digits).'
     if (v.emergency_contact_phone.trim() && !PHONE.test(cleanPhone(v.emergency_contact_phone)))
       e.emergency_contact_phone = 'Enter a valid phone number (7–15 digits).'
+    if (v.abha_number.trim() && !/^\d{14}$/.test(v.abha_number.replace(/[\s-]/g, '')))
+      e.abha_number = 'ABHA number has 14 digits (XX-XXXX-XXXX-XXXX).'
+    if (v.abha_address.trim() && !/^[a-z0-9][a-z0-9._]{2,31}@[a-z]{2,10}$/i.test(v.abha_address.trim()))
+      e.abha_address = 'ABHA address looks like name@abdm.'
     if (!initial && !consent) e.consent = 'Confirm the patient has been informed and agrees.'
     setErrors(e)
     return Object.keys(e).length === 0
@@ -76,6 +82,8 @@ export function AddPatientForm({ initial, submitLabel, onSubmit, clinical = true
         allergies: nullable(v.allergies),
         conditions: nullable(v.conditions),
         current_medications: nullable(v.current_medications),
+        abha_number: nullable(v.abha_number),
+        abha_address: nullable(v.abha_address),
       }, consent)
       setPhase('saved')
     } catch (err) {
@@ -97,6 +105,12 @@ export function AddPatientForm({ initial, submitLabel, onSubmit, clinical = true
           </SelectField>
         </div>
         <TextField label="Phone Number" type="tel" inputMode="tel" required value={v.phone} onChange={set('phone')} error={errors.phone} hint="Used to find this patient later." autoComplete="off" />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <TextField label="ABHA number" inputMode="numeric" value={v.abha_number} onChange={set('abha_number')} error={errors.abha_number}
+            placeholder="XX-XXXX-XXXX-XXXX" autoComplete="off" hint="Ayushman Bharat Health Account (optional)." className="[&_input]:font-mono" />
+          <TextField label="ABHA address" value={v.abha_address} onChange={set('abha_address')} error={errors.abha_address}
+            placeholder="name@abdm" autoComplete="off" autoCapitalize="none" spellCheck={false} />
+        </div>
       </Card>
 
       {clinical && <Card className="space-y-4">

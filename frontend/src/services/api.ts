@@ -7,6 +7,11 @@ import type {
   Clinician,
   ConsentPurpose,
   Consents,
+  DeletedItem,
+  EraseReason,
+  RecordVersion,
+  RetentionInfo,
+  RetentionReport,
   MfaChallenge,
   MyCareTeamMember,
   MyPatient,
@@ -110,7 +115,9 @@ export const api = {
   createPatient: (data: PatientInput & { consent_confirmed: boolean }) => request<Patient>('/patients', json('POST', data)),
   updatePatient: (id: string, data: PatientInput) =>
     request<Patient>(`/patients/${encodeURIComponent(id)}`, json('PUT', data)),
-  deletePatient: (id: string) => request<void>(`/patients/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  deletePatient: (id: string, reason: EraseReason, note?: string) =>
+    request<void>(`/patients/${encodeURIComponent(id)}?${qs({ reason, note: note || undefined })}`, { method: 'DELETE' }),
+  patientRetention: (id: string) => request<RetentionInfo>(`/patients/${encodeURIComponent(id)}/retention`),
 
   // timeline & records
   timeline: (id: string, filter: TimelineFilter, page: number, limit = 25) =>
@@ -119,7 +126,9 @@ export const api = {
   getRecord: (id: number) => request<MedicalRecord>(`/records/${id}`),
   createRecord: (data: RecordPayload) => request<MedicalRecord>('/records', json('POST', data)),
   updateRecord: (id: number, data: RecordPayload) => request<MedicalRecord>(`/records/${id}`, json('PUT', data)),
-  deleteRecord: (id: number) => request<void>(`/records/${id}`, { method: 'DELETE' }),
+  deleteRecord: (id: number, reason?: string) =>
+    request<void>(`/records/${id}?${qs({ reason: reason || undefined })}`, { method: 'DELETE' }),
+  recordVersions: (id: number) => request<RecordVersion[]>(`/records/${id}/versions`),
 
   // documents
   patientDocuments: (id: string) => request<DocumentMeta[]>(`/patients/${encodeURIComponent(id)}/documents`),
@@ -198,6 +207,10 @@ export const api = {
   dataRequests: (status?: string) => request<DataRequestRow[]>(`/admin/data-requests?${qs({ status })}`),
   resolveDataRequest: (id: number) => request<DataRequestRow>(`/admin/data-requests/${id}/resolve`, { method: 'POST' }),
   resetMfa: (id: number) => request<void>(`/admin/users/${id}/reset-mfa`, { method: 'POST' }),
+  deletedItems: () => request<DeletedItem[]>('/admin/deleted'),
+  restoreItem: (kind: DeletedItem['kind'], id: number) =>
+    request<void>(`/admin/deleted/${kind}/${id}/restore`, { method: 'POST' }),
+  retentionReport: () => request<RetentionReport>('/admin/retention'),
   verifyAudit: () => request<AuditVerify>('/admin/audit/verify'),
   breakGlassEvents: (pending: boolean) => request<BreakGlassEvent[]>(`/admin/break-glass?${qs({ pending: String(pending) })}`),
   reviewBreakGlass: (id: number, outcome: 'justified' | 'concern', note?: string) =>

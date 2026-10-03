@@ -1,6 +1,7 @@
-import { CheckCircle2, KeyRound, Plus, ShieldCheck, ShieldOff, Smartphone } from 'lucide-react'
+import { CheckCircle2, KeyRound, Plus, RotateCcw, ShieldCheck, ShieldOff, Smartphone } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { BottomSheet } from '../../components/BottomSheet'
 import { ErrorState } from '../../components/EmptyState'
 import { ListSkeleton } from '../../components/LoadingSkeleton'
@@ -11,8 +12,8 @@ import { useAsync } from '../../hooks/useAsync'
 import { Page } from '../../layouts/AppShell'
 import { api, errorMessage } from '../../services/api'
 import { useAuth } from '../../services/auth'
-import type { AuditVerify, BreakGlassEvent, Role, StaffUser } from '../../types'
-import { cn, dateTime } from '../../utils/format'
+import type { AuditVerify, BreakGlassEvent, DeletedItem, Role, StaffUser } from '../../types'
+import { RECORD_LABELS, cn, dateTime, mediumDate } from '../../utils/format'
 
 const ROLES: { value: Role; label: string; blurb: string }[] = [
   { value: 'admin', label: 'Administrator', blurb: 'Staff accounts, audit log and reviews. Sees clinical records only when on the care team.' },
@@ -292,6 +293,67 @@ function ReviewSheet({ event, onClose, onDone }: { event: BreakGlassEvent | null
   )
 }
 
+function DeletedItems() {
+  const toast = useToast()
+  const { data, error, loading, reload } = useAsync(() => api.deletedItems(), [])
+  const restore = async (i: DeletedItem) => {
+    try { await api.restoreItem(i.kind, i.id); toast.success(`${i.kind === 'record' ? 'Record' : 'File'} restored.`); reload() }
+    catch (e) { toast.error(errorMessage(e)) }
+  }
+  if (loading && !data) return <ListSkeleton rows={2} label="Loading deleted items" />
+  if (error || !data) return <ErrorState error={error} onRetry={reload} />
+  return (
+    <div>
+      <p className="mb-3 text-[15px] text-slate-600">
+        Deleted records and files are hidden from everyone but kept for the retention period. Restore anything deleted by mistake.
+      </p>
+      {data.length === 0 ? <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-slate-600">Nothing has been deleted.</p> : (
+        <ul className="space-y-3">
+          {data.map((i) => (
+            <li key={`${i.kind}-${i.id}`}>
+              <Card>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-semibold text-slate-900">{i.title} <Badge tone="slate">{i.kind === 'record' ? RECORD_LABELS[i.record_type ?? 'document'] : 'File'}</Badge></p>
+                  <span className="font-mono text-[14px] font-semibold text-brand-700">{i.patient_id}</span>
+                </div>
+                <p className="text-[13px] text-slate-500">Deleted {when(i.deleted_at)}{i.deleted_by ? ` by ${i.deleted_by}` : ''}</p>
+                {i.reason && <p className="mt-1 text-[15px] text-slate-800">“{i.reason}”</p>}
+                <Button variant="secondary" className="mt-3 min-h-11" onClick={() => restore(i)}><RotateCcw className="size-4" aria-hidden />Restore</Button>
+              </Card>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+function Retention() {
+  const { data, error, loading, reload } = useAsync(() => api.retentionReport(), [])
+  if (loading && !data) return <ListSkeleton rows={2} label="Loading retention report" />
+  if (error || !data) return <ErrorState error={error} onRetry={reload} />
+  return (
+    <div>
+      <p className="mb-3 text-[15px] text-slate-600">
+        Records are kept for {data.retention_years} years after a patient’s last activity (<span className="font-mono">RETENTION_YEARS</span>).
+        These patients are past that date. Nothing is erased automatically: check for legal holds (e.g. medico-legal cases), then erase from the patient’s Edit page.
+      </p>
+      {data.patients.length === 0 ? <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-slate-600">No records are past their retention period.</p> : (
+        <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
+          {data.patients.map((p) => (
+            <li key={p.patient_id}>
+              <Link to={`/staff/patients/${encodeURIComponent(p.patient_id)}/edit`} className="flex min-h-14 flex-wrap items-center justify-between gap-2 px-4 py-2 hover:bg-slate-50">
+                <span><span className="font-semibold text-slate-900">{p.full_name}</span> <span className="font-mono text-[13px] text-slate-500">{p.patient_id}</span></span>
+                <span className="text-[13px] text-slate-600">Last activity {mediumDate(p.last_activity)} · kept until {mediumDate(p.retention_until)}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
 function Requests() {
   const toast = useToast()
   const { data, error, loading, reload } = useAsync(() => api.dataRequests(), [])
@@ -322,8 +384,11 @@ function Requests() {
 }
 
 export function Admin() {
-  const [tab, setTab] = useState<'users' | 'emergency' | 'audit' | 'requests'>('users')
-  const tabs = [['users', 'Staff accounts'], ['emergency', 'Emergency access'], ['audit', 'Audit log'], ['requests', 'Patient requests']] as const
+  const [tab, setTab] = useState<'users' | 'emergency' | 'audit' | 'requests' | 'deleted' | 'retention'>('users')
+  const tabs = [
+    ['users', 'Staff accounts'], ['emergency', 'Emergency access'], ['audit', 'Audit log'], ['requests', 'Patient requests'],
+    ['deleted', 'Deleted items'], ['retention', 'Retention'],
+  ] as const
   return (
     <Page className="max-w-4xl">
       <PageHeader title="Administration" subtitle="Accounts, emergency-access reviews, access history and patient data requests" />
@@ -339,6 +404,8 @@ export function Admin() {
       {tab === 'emergency' && <EmergencyAccess />}
       {tab === 'audit' && <AuditLog />}
       {tab === 'requests' && <Requests />}
+      {tab === 'deleted' && <DeletedItems />}
+      {tab === 'retention' && <Retention />}
     </Page>
   )
 }

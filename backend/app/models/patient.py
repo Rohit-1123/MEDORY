@@ -17,6 +17,12 @@ class Patient(Base):
     date_of_birth: Mapped[date] = mapped_column(Date)
     gender: Mapped[str] = mapped_column(String(10))
     phone: Mapped[str] = mapped_column(String(20), index=True)
+    # ABHA (Ayushman Bharat Health Account, India). Encrypted for display; a keyed hash allows exact-match search
+    # and blocks duplicates without the number being readable in a database dump.
+    abha_number: Mapped[str | None] = mapped_column(EncryptedText)
+    abha_number_hash: Mapped[str | None] = mapped_column(String(64), unique=True, index=True)
+    abha_address: Mapped[str | None] = mapped_column(EncryptedText)
+    abha_address_hash: Mapped[str | None] = mapped_column(String(64), unique=True, index=True)
     blood_group: Mapped[str | None] = mapped_column(String(5))
     address: Mapped[str | None] = mapped_column(EncryptedText)
     emergency_contact_name: Mapped[str | None] = mapped_column(String(120))

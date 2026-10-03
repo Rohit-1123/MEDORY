@@ -85,6 +85,6 @@ def delete_document(
     doc = document_service.get_or_404(db, document_id)
     authorize_record_patient(db, p, doc.patient_id, "document:delete")
     pid = doc.patient_id
-    document_service.delete_document(db, document_id)
+    document_service.delete_document(db, document_id, by=p.display)
     audit(db, p, "document.delete", request=request, resource_type="document", resource_id=document_id, patient_id=pid)
     return Response(status_code=204)
