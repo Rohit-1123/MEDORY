@@ -68,7 +68,7 @@ setup is needed: local development uses a SQLite file.
 | Frontend | React, TypeScript, Tailwind CSS, Vite |
 | Backend | Python, FastAPI, SQLAlchemy, Alembic |
 | Database | PostgreSQL in production, SQLite for development |
-| Hosting | One Docker container; a Render blueprint is included |
+| Hosting | Free: Render runs the app, Neon hosts the database (`render.yaml` sets it up) |
 
 ```
 backend/app/       API, security rules and data models

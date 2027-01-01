@@ -39,7 +39,7 @@ def upload_document(
 
 @router.get("/documents/{document_id}", response_model=DocumentAccess)
 def get_document(document_id: int, request: Request, db: Session = Depends(get_db), p: Principal = Depends(get_principal)):
-    """Document metadata plus view/download URLs (authenticated app endpoint, or a short-lived R2 URL)."""
+    """Document metadata plus view/download URLs (authenticated app endpoint)."""
     doc = document_service.get_or_404(db, document_id)
     authorize_record_patient(db, p, doc.patient_id, "document:read")
     audit(db, p, "document.access", request=request, resource_type="document", resource_id=doc.id, patient_id=doc.patient_id)

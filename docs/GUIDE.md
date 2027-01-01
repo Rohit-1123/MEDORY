@@ -4,13 +4,14 @@ Staff find a patient by Patient ID, name, phone or ABHA and see an organised tim
 lab reports, admissions and documents. Clinical records are visible only to the patient's care team (or through audited
 emergency access); patients see their own record, control consent and sharing, and see everyone who looked.
 
-One app, one container: FastAPI serves the API (`/api/*`) and the built React frontend (everything else) from the same
+One app, one service: FastAPI serves the API (`/api/*`) and the built React frontend (everything else) from the same
 origin, backed by PostgreSQL. **Read [SECURITY.md](../SECURITY.md) before using real patient data.**
 
 ## Deploy on Render + Neon (free tiers, about 10 minutes)
 
 1. **Database.** Create a project at [neon.tech](https://neon.tech) and copy its connection string
-   (`postgresql://…neon.tech/neondb?sslmode=require`).
+   (`postgresql://…neon.tech/neondb?sslmode=require`). Pick the region AWS US West (Oregon), which matches Render's default,
+   and turn **Connection pooling** off before copying.
 2. **Code.** Push this repo to GitHub, with the branch you want to run merged into `master`.
 3. **Service.** Render → **New → Blueprint** → choose the repo. [`render.yaml`](../render.yaml) creates the web service and
    asks for two values: `DATABASE_URL` (the Neon string) and `ADMIN_EMAIL` (your email).
@@ -32,8 +33,9 @@ backups, and sign the hosting agreements listed in SECURITY.md.
 On start-up the migrations encrypt existing data; staff are asked to set up an authenticator; existing doctors and nurses
 keep access to existing patients for 30 days while you assign care teams.
 
-**Self-hosting with Docker:** create a `.env` file next to `docker-compose.yml`, set `ADMIN_EMAIL`, `ADMIN_PASSWORD` and
-`DATA_ENCRYPTION_KEY`, then `docker compose up --build` → http://localhost:8000 (put HTTPS in front for real use).
+**Hosting it elsewhere:** any Linux server with Python 3.12 and Node 22 works. Use the `buildCommand` and `startCommand` from
+`render.yaml`, set `APP_ENV=production`, `PORT`, `DATABASE_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `DATA_ENCRYPTION_KEY`, and put
+HTTPS in front.
 
 ### Settings (Render → Environment)
 
@@ -48,7 +50,6 @@ keep access to existing patients for 30 days while you assign care teams.
 | `PRIVACY_NOTICE_VERSION` (2026-10), `SHARE_MAX_HOURS` (168) | Recorded with each consent; longest a patient share code can last. |
 | `ALLOW_REGISTRATION` (true) | Lets people request a staff account (inactive until an admin approves). |
 | `DEMO_MODE` (on locally, **off in production**) | "Skip sign-in" with sample data. Never with real patient data. |
-| `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME` | Store (encrypted) files in a private Cloudflare R2 bucket instead of PostgreSQL. |
 | `VITE_ORG_NAME`, `VITE_PRIVACY_EMAIL` | Organisation and privacy contact on the privacy page (rebuild required). |
 | `STAFF_IDLE_MINUTES` (30), `PATIENT_IDLE_MINUTES` (10), `SESSION_ABSOLUTE_HOURS` (12) | Session limits. |
 | `MAX_FAILED_LOGINS` (5), `LOCKOUT_MINUTES` (15) | Brute-force lockout. |
@@ -60,9 +61,8 @@ keep access to existing patients for 30 days while you assign care teams.
 |---|---|---|
 | Local development (`npm run dev`) | SQLite file **`backend/medory.db`**, created on first start | [DB Browser for SQLite](https://sqlitebrowser.org), or `sqlite3 backend/medory.db` |
 | Render + Neon (production) | Neon PostgreSQL; the address is `DATABASE_URL` in Render → Environment | Neon console → your project → **Tables** / **SQL Editor**, or `psql "<DATABASE_URL>"` |
-| Docker Compose | PostgreSQL container, data in the `pgdata` volume | `docker compose exec db psql -U medory medory` |
 
-- **Uploaded files** are in the `stored_objects` table of the same database (or in the R2 bucket when `R2_*` is set).
+- **Uploaded files** are in the `stored_objects` table of the same database.
 - **Clinical fields and files are encrypted** (`enc1:…` / `MEDENC1…`): opening the database shows ciphertext by design.
   Read records through the app, where access is checked and logged. Names, phone numbers and dates of birth are plain.
 - **Backups:** Neon has point-in-time restore on its plans; for SQLite, stop the app and copy `medory.db`. A backup is
@@ -111,8 +111,7 @@ can't reach the server, `npm run dev` isn't running: start it and reload.
 ```
 MEDORY/
 ├── render.yaml                 Render blueprint (production service + generated secrets)
-├── Dockerfile                  Builds the React app, then a FastAPI image that serves it (non-root, health check)
-├── docker-compose.yml          The production image + PostgreSQL, for local trials or self-hosting
+├── .python-version            Python version Render uses
 ├── package.json, scripts/dev.mjs   `npm run dev`: API + frontend together
 ├── backend/
 │   ├── requirements.txt        Python dependencies (requirements-dev.txt adds pytest)
@@ -134,7 +133,7 @@ MEDORY/
 │   │   ├── routers/            API endpoints: auth, patients, records, documents, care, consents, me (patient), share, admin
 │   │   ├── services/           Business rules: patients (ABHA, retention), records (versions, soft delete), consent & sharing
 │   │   ├── schemas/            Request/response validation
-│   │   ├── storage/            File storage: database or S3/R2
+│   │   ├── storage.py          Encrypted file storage, in the database
 │   │   ├── demo.py, seed.py    Sample data (development only)
 │   └── tests/                  147 tests; run on SQLite or PostgreSQL
 └── frontend/

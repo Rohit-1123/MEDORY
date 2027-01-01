@@ -34,13 +34,7 @@ def normalize_database_url(url: str) -> str:
 class Settings:
     app_env: str
     database_url: str
-    # Optional S3-compatible object storage (Cloudflare R2). Without it, files are stored in PostgreSQL.
-    r2_endpoint: str
-    r2_access_key_id: str
-    r2_secret_access_key: str
-    r2_bucket_name: str
     max_upload_size_mb: int
-    signed_url_ttl_seconds: int
     timezone: str
     frontend_dist: Path
     auto_migrate: bool
@@ -72,12 +66,6 @@ class Settings:
         return self.max_upload_size_mb * 1024 * 1024
 
     @property
-    def r2_configured(self) -> bool:
-        return all(
-            [self.r2_endpoint, self.r2_access_key_id, self.r2_secret_access_key, self.r2_bucket_name]
-        )
-
-    @property
     def is_production(self) -> bool:
         return self.app_env == "production"
 
@@ -96,12 +84,7 @@ def get_settings() -> Settings:
         database_url=normalize_database_url(
             os.environ.get("DATABASE_URL") or f"sqlite:///{BACKEND_DIR / 'medory.db'}"
         ),
-        r2_endpoint=os.environ.get("R2_ENDPOINT", ""),
-        r2_access_key_id=os.environ.get("R2_ACCESS_KEY_ID", ""),
-        r2_secret_access_key=os.environ.get("R2_SECRET_ACCESS_KEY", ""),
-        r2_bucket_name=os.environ.get("R2_BUCKET_NAME", ""),
         max_upload_size_mb=_int("MAX_UPLOAD_SIZE_MB", 20),
-        signed_url_ttl_seconds=_int("SIGNED_URL_TTL_SECONDS", 120),
         timezone=os.environ.get("APP_TIMEZONE", "Asia/Kolkata"),
         frontend_dist=Path(os.environ.get("FRONTEND_DIST") or default_dist),
         auto_migrate=_bool("AUTO_MIGRATE", True),

@@ -6,6 +6,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app import storage
 from app.config import get_settings
 from app.errors import AppError, not_found
 from app.models import AuthSession, MedicalRecord, Patient
@@ -23,7 +24,6 @@ from app.schemas.patient import (
     normalize_abha_address,
     normalize_abha_number,
 )
-from app.storage import get_storage
 from app.utils.dates import age_from, local_today
 
 log = logging.getLogger("medory.patients")
@@ -216,7 +216,6 @@ def delete_patient(db: Session, patient_id: str, reason: str, note: str | None) 
 
 
 def _purge_files(keys: list[str]) -> None:
-    storage = get_storage()
     for key in keys:
         try:
             storage.delete(key)
