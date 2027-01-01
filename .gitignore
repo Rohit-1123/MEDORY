@@ -30,7 +30,7 @@ service-account*.json
 *.markdown
 *.rst
 *.adoc
-docs/
+docs/*
 doc/
 documentation/
 wiki/
@@ -130,3 +130,9 @@ tmp/
 temp/
 scratch/
 *.tmp
+
+# Published on purpose: the readme and what it links to. Keep this last, later rules win.
+!/README.md
+!/SECURITY.md
+!/docs/GUIDE.md
+!/docs/screenshots/
