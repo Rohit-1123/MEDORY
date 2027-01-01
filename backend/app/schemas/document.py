@@ -29,4 +29,3 @@ class DocumentAccess(DocumentOut):
 
     view_url: str
     download_url: str
-    expires_in: int

@@ -108,7 +108,6 @@ export interface DocumentMeta {
 export interface DocumentAccess extends DocumentMeta {
   view_url: string
   download_url: string
-  expires_in: number
 }
 
 export interface MedicalRecord {

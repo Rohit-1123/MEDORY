@@ -99,7 +99,7 @@ class DataRequest(Base):
 
 
 class StoredObject(Base):
-    """Uploaded file bytes when no S3/R2 bucket is configured (persistent, backed up with the database)."""
+    """Uploaded file bytes , encrypted (persistent, backed up with the database)."""
 
     __tablename__ = "stored_objects"
 

@@ -3,13 +3,13 @@ import logging
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import storage
 from app.config import get_settings
 from app.errors import AppError, bad_request, not_found
 from app.models import Document, MedicalRecord
 from app.schemas.document import DOCUMENT_TYPES, DocumentAccess
 from app.security.crypto import decrypt_bytes, encrypt_bytes
 from app.services import patient_service, record_service, storage_service
-from app.storage import get_storage
 from app.utils.dates import local_today, utcnow
 
 log = logging.getLogger("medory.documents")
@@ -36,14 +36,13 @@ def upload_document(
         if record is None or record.patient_id != patient.patient_id:
             raise not_found("RECORD_NOT_FOUND", "That record does not belong to this patient.")
 
-    storage = get_storage()
     key = storage_service.build_storage_key(
         patient.patient_id, record.record_type if record else "document", document_name, upload.extension
     )
     try:
         storage.put(key, encrypt_bytes(data), upload.mime_type)  # encrypted before it leaves the app
     except Exception as exc:  # noqa: BLE001
-        log.exception("Object storage upload failed")
+        log.exception("Storing the file failed")
         raise AppError(502, "STORAGE_UNAVAILABLE", "The document could not be stored. Please try again.") from exc
 
     try:
@@ -78,27 +77,20 @@ def get_or_404(db: Session, document_id: int) -> Document:
 
 def access(db: Session, document_id: int) -> DocumentAccess:
     doc = get_or_404(db, document_id)
-    settings = get_settings()
-    storage = get_storage()
-    common = dict(
-        key=doc.storage_key, filename=doc.original_filename, content_type=doc.mime_type,
-        ttl_seconds=settings.signed_url_ttl_seconds,
-    )
     # Files are encrypted at rest, so they are always decrypted and streamed by an authenticated app endpoint.
-    view = storage.signed_url(download=False, **common) or f"/api/documents/{doc.id}/content"
-    download = storage.signed_url(download=True, **common) or f"/api/documents/{doc.id}/content?download=1"
+    url = f"/api/documents/{doc.id}/content"
     return DocumentAccess(
         **{c.name: getattr(doc, c.name) for c in Document.__table__.columns if c.name != "storage_key"},
-        view_url=view, download_url=download, expires_in=settings.signed_url_ttl_seconds,
+        view_url=url, download_url=f"{url}?download=1",
     )
 
 
 def read_content(db: Session, document_id: int) -> tuple[Document, bytes]:
     doc = get_or_404(db, document_id)
-    stored = get_storage().read(doc.storage_key)
+    stored = storage.read(doc.storage_key)
     if stored is None:
         raise not_found("FILE_NOT_FOUND", "The stored file could not be found.")
-    return doc, decrypt_bytes(stored[0])
+    return doc, decrypt_bytes(stored)
 
 
 def delete_document(db: Session, document_id: int, by: str = "system") -> None:

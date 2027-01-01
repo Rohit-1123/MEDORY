@@ -9,7 +9,7 @@ from app.utils.dates import utcnow
 
 
 class Document(Base):
-    """Metadata only. The file itself lives in object storage under `storage_key`."""
+    """Metadata only. The file itself is a StoredObject under `storage_key`."""
 
     __tablename__ = "documents"
 

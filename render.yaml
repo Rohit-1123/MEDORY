@@ -1,5 +1,5 @@
-# Free deployment: one Docker web service on Render's free plan + a free Neon PostgreSQL database.
-# (Render's own free Postgres is deleted after 30 days; Neon's free tier does not expire.)
+# Free deployment: one web service on Render's free plan + a free Neon PostgreSQL database. No Docker needed.
+# (Render's own free Postgres is deleted after about 30 days; Neon's free plan has no end date.)
 #
 # Render dashboard -> New -> Blueprint -> pick this repo. It asks for exactly two values:
 #   DATABASE_URL  your Neon connection string   (postgresql://...neon.tech/neondb?sslmode=require)
@@ -9,14 +9,19 @@
 services:
   - type: web
     name: medory
-    runtime: docker
-    dockerfilePath: ./Dockerfile
-    dockerContext: .
+    runtime: python   # version in .python-version; Render's Python runtime also has Node for the frontend build
     plan: free
+    buildCommand: pip install -r backend/requirements.txt && npm --prefix frontend ci --include=dev && npm --prefix frontend run build
+    # --proxy-headers: trust Render's HTTPS proxy
+    startCommand: cd backend && exec uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips='*'
     healthCheckPath: /api/health
     envVars:
       - key: APP_ENV
         value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: PYTHONUNBUFFERED
+        value: "1"
       - key: DATABASE_URL
         sync: false
       - key: ADMIN_EMAIL

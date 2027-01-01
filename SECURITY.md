@@ -16,7 +16,7 @@ What MEDORY protects, how, and what it does **not** do. Read this before putting
 | Break-glass | In an emergency, a doctor or nurse can open a record they aren't assigned to by giving a reason (15+ characters). Access lasts 60 minutes (`BREAK_GLASS_MINUTES`), is audited (`access.break_glass`), and lands in the administrator's emergency-access review queue (justified / concern). Reviewers can't review their own access. |
 | Two-step sign-in | TOTP authenticator apps (RFC 6238) for staff, **required in production** (`REQUIRE_MFA`). No session exists until the code is checked; codes can't be replayed; wrong codes count toward lockout and re-entering the password does not reset that. Secrets are encrypted at rest. An admin can reset a lost authenticator. |
 | Encryption at rest | AES-256-GCM at the application layer, keyed by `DATA_ENCRYPTION_KEY`: clinical free text (allergies, conditions, medications, address, diagnoses, symptoms, notes, lab results, admission reasons, document descriptions, data-request messages, break-glass reasons, MFA secrets) and **every uploaded file**. A stolen database dump, backup or storage bucket is unreadable without the key. The server refuses to start in production without it. |
-| Documents | Never public. Streamed through an authorised endpoint (also from R2: files are encrypted, so the app always decrypts and streams them; there are no direct bucket links); magic-byte type validation, size limit, server-generated storage keys, `nosniff`, `no-store`. |
+| Documents | Never public. Streamed through an authorised endpoint; magic-byte type validation, size limit, server-generated storage keys, `nosniff`, `no-store`. |
 | Audit log | Tamper-evident: an HMAC hash chain means editing, inserting or deleting any entry breaks it (`GET /api/admin/audit/verify`), and a database trigger enforces append-only on PostgreSQL. Records sign-ins (incl. failures), patient/record/document views, searches (count only), every change, user administration. Stores identifiers only: never clinical content or the text of a search. Reviewable by admins in the app. |
 | Transport & headers | HTTPS enforced with HSTS in production; strict CSP, `X-Frame-Options`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, COOP/CORP; API responses `no-store`; API docs disabled in production. |
 | Privacy | Privacy policy and terms pages; a single essential cookie, no analytics or trackers; patients can download all their data (including consents, shares and their access history) and request correction/deletion; data-minimised staff views (masked phone in lists). |
@@ -27,18 +27,18 @@ What MEDORY protects, how, and what it does **not** do. Read this before putting
 | ABHA | ABHA number (14 digits) and address are validated, stored encrypted, and indexed by a keyed hash for exact-match search and duplicate prevention. They're masked on screen and never included in a share. |
 | Demo mode | "Skip sign-in" is a server-side switch (`DEMO_MODE`), **on only in development by default and off in production**. When off, the endpoint does not exist and the demo account is deactivated at startup. It grants full admin access to *sample* data: never enable it on a system holding real patient data. |
 | Registration | Self-registration only creates an inactive, front-desk-level account awaiting administrator approval; rate-limited (5/hour/IP); identical response whether or not the email exists; can be closed with `ALLOW_REGISTRATION=false`. |
-| Secrets | Nothing in the repo; first admin created from `ADMIN_EMAIL` / `ADMIN_PASSWORD` and forced to change the password at first sign-in. Container runs as a non-root user. |
+| Secrets | Nothing in the repo; first admin created from `ADMIN_EMAIL` / `ADMIN_PASSWORD` and forced to change the password at first sign-in. |
 
 ## Kept out of the public repository
 
-`.gitignore` and `.dockerignore` exclude everything that is secret, personal or machine-specific:
+`.gitignore` excludes everything that is secret, personal or machine-specific:
 
 - **Secrets:** `.env` and `.env.*` (including the `.env.example` template), keys and certificates (`*.pem`, `*.key`, `*.p12`, `id_rsa*`), credential/token files.
 - **Patient data:** SQLite/DB files, `local_storage/`, `uploads/`, database dumps and backups (`*.sql`, `*.dump`, `*.bak`), spreadsheets/CSVs, and patient export files.
 - **Build and environment output:** `node_modules/`, `dist/`, virtualenvs, caches, coverage and logs.
 - **Local tooling:** IDE folders and `.claude/`.
 
-Set real values (admin password, R2 keys) only in the Render dashboard or a local `.env`, never in a commit. If a secret is ever committed, rotate it immediately; deleting the file from a later commit does not remove it from history.
+Set real values (admin password, encryption key) only in the Render dashboard or a local `.env`, never in a commit. If a secret is ever committed, rotate it immediately; deleting the file from a later commit does not remove it from history.
 
 ## Not implemented (know the gaps)
 
@@ -48,7 +48,7 @@ Set real values (admin password, R2 keys) only in the Render dashboard or a loca
 - **Key management is one environment variable.** There is no automatic key rotation, and the key lives with the app. Use your host's secret store, keep an offline copy, and restrict who can read it. Losing it makes encrypted data unrecoverable.
 - **The audit chain proves integrity, not completeness at the tail:** someone with database access could cut entries off the end. Record the `head` value from *verify* outside the system regularly (for example, in a weekly email) to close that gap.
 - **No self-service password reset** (an administrator resets it), and no email sending at all.
-- **Documents in PostgreSQL** are convenient for small volumes; switch to R2 when files grow (set the `R2_*` variables).
+- **Documents share the database's storage** (1 GB on Neon's free plan). Watch the size, and upgrade the plan before it fills up.
 - **No automatic purge.** The retention report lists patients past `RETENTION_YEARS`, but erasure is always a deliberate admin action, and soft-deleted rows stay until their patient is erased. Legal holds (e.g. medico-legal cases) aren't modelled: check before erasing.
 - **No live ABDM connection.** ABHA numbers and addresses are stored, validated and searchable, but not yet verified with the National Health Authority (that needs registration as an ABDM health-information provider: milestones M1–M3).
 - Rate limiting is per account/IP for sign-in only; put a WAF/CDN in front for volumetric protection.

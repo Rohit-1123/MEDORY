@@ -11,8 +11,6 @@ os.environ["MAX_UPLOAD_SIZE_MB"] = "1"
 os.environ["APP_ENV"] = "test"
 os.environ["ADMIN_EMAIL"] = "admin@example.org"
 os.environ["ADMIN_PASSWORD"] = "Correct-Horse-Battery-9"
-for var in ("R2_ENDPOINT", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET_NAME"):
-    os.environ.pop(var, None)
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

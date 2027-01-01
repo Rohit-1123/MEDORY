@@ -82,10 +82,10 @@ _CSP = "; ".join([
     "default-src 'self'",
     "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",  # React inline style attributes
-    "img-src 'self' data: blob: https://*.r2.cloudflarestorage.com",
+    "img-src 'self' data: blob:",
     "font-src 'self' data:",
     "connect-src 'self'",
-    "frame-src 'self' https://*.r2.cloudflarestorage.com",
+    "frame-src 'self'",
     "frame-ancestors 'self'",
     "object-src 'none'",
     "base-uri 'self'",
