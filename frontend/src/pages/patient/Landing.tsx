@@ -5,7 +5,7 @@ import { DemoButton } from '../../components/DemoButton'
 import { Logo } from '../../components/Logo'
 import { Button, Card, FormError, TextField } from '../../components/ui'
 import { api, errorMessage } from '../../services/api'
-import { useAuth } from '../../services/auth'
+import { useAuth } from '../../services/useAuth'
 import { todayISO } from '../../utils/format'
 
 export function PatientLanding() {

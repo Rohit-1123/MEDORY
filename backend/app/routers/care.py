@@ -1,8 +1,9 @@
 """Care teams (who may see whose record) and break-glass emergency access."""
 from datetime import datetime, timedelta
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -38,7 +39,7 @@ class AssignIn(BaseModel):
 
 
 class BreakGlassIn(BaseModel):
-    reason: str = Field(min_length=15, max_length=500)
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=15, max_length=500)]
 
 
 class MyPatientOut(BaseModel):

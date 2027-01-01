@@ -56,6 +56,7 @@ class Settings:
     demo_mode: bool
     registration_open: bool
     keep_awake_url: str
+    client_ip_header: str
     # Privacy core
     data_encryption_key: str
     require_mfa: bool
@@ -118,6 +119,9 @@ def get_settings() -> Settings:
         registration_open=_bool("ALLOW_REGISTRATION", True),
         # Free hosts sleep when idle. On Render RENDER_EXTERNAL_URL is the public address; ping it while KEEP_AWAKE is on.
         keep_awake_url=(os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/") if _bool("KEEP_AWAKE", True) else ""),
+        # Render sits behind Cloudflare, so the last X-Forwarded-For entry there is a shared proxy, not the visitor.
+        # Cloudflare overwrites this header with the real address. Elsewhere clients could forge it: leave it unset.
+        client_ip_header="cf-connecting-ip" if os.environ.get("RENDER") else "",
         # Encrypts clinical fields and files at the application layer, and keys the audit hash chain.
         # Required in production. Losing it makes encrypted data unreadable: back it up apart from the database.
         data_encryption_key=os.environ.get("DATA_ENCRYPTION_KEY", ""),

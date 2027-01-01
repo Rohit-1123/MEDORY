@@ -49,6 +49,9 @@ export function dateTime(iso: string): string {
   return `${d.getDate()} ${SHORT_MONTHS[d.getMonth()]} ${d.getFullYear()}, ${p(d.getHours())}:${p(d.getMinutes())}`
 }
 
+/** The day part of a server timestamp, in the viewer's time zone (mediumDate would show the UTC day). */
+export const localDate = (iso: string) => dateTime(iso).split(',')[0]
+
 /** "in 45 min", "in 3 h", "in 12 days" (for expiries). */
 export function timeLeft(iso: string): string {
   const ms = new Date(iso.endsWith('Z') ? iso : iso + 'Z').getTime() - Date.now()

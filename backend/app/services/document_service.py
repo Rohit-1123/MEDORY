@@ -54,6 +54,7 @@ def upload_document(
             )
             db.add(record)
             db.flush()
+        record.updated_at = utcnow()  # a new file is activity: the retention period restarts
         doc = Document(
             patient_id=patient.patient_id, record_id=record.id, document_name=document_name,
             document_type=document_type, mime_type=upload.mime_type, original_filename=upload.filename,

@@ -3,11 +3,11 @@ import { useRef, useState } from 'react'
 import { formatBytes } from '../utils/format'
 import { Button } from './ui'
 
-export const MAX_UPLOAD_MB = 20
+const MAX_UPLOAD_MB = 20
 const ALLOWED = ['application/pdf', 'image/jpeg', 'image/png']
 
 /** Returns an error message, or null when the file is acceptable (server re-validates by content). */
-export function checkFile(file: File): string | null {
+function checkFile(file: File): string | null {
   if (!ALLOWED.includes(file.type)) return 'Only PDF, JPG, JPEG and PNG files are supported.'
   if (file.size > MAX_UPLOAD_MB * 1024 * 1024) return `File is larger than ${MAX_UPLOAD_MB} MB.`
   if (file.size === 0) return 'That file is empty.'

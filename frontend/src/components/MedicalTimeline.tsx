@@ -10,7 +10,7 @@ import { QuickLook } from './QuickLook'
 import { RECORD_META } from './recordMeta'
 import { Button, Spinner } from './ui'
 
-export const FILTERS: { key: TimelineFilter; label: string }[] = [
+const FILTERS: { key: TimelineFilter; label: string }[] = [
   { key: 'all', label: 'All' },
   { key: 'visits', label: 'Visits' },
   { key: 'prescriptions', label: 'Prescriptions' },
@@ -111,7 +111,12 @@ interface Props {
   pageSize?: number
 }
 
-export function MedicalTimeline({ patientId, filter, hrefFor, reloadKey = 0, personal, onAddFirst, pageSize = 25 }: Props) {
+/** A new patient, filter or reloadKey starts a fresh list, so rows of the previous one can never linger. */
+export function MedicalTimeline({ reloadKey = 0, ...props }: Props) {
+  return <Timeline key={`${props.patientId}|${props.filter}|${reloadKey}`} {...props} />
+}
+
+function Timeline({ patientId, filter, hrefFor, personal, onAddFirst, pageSize = 25 }: Omit<Props, 'reloadKey'>) {
   const [items, setItems] = useState<TimelineItem[]>([])
   const [page, setPage] = useState(1)
   const [hasMore, setHasMore] = useState(false)
@@ -120,11 +125,8 @@ export function MedicalTimeline({ patientId, filter, hrefFor, reloadKey = 0, per
   const [error, setError] = useState<unknown>()
   const gen = useRef(0)
 
-  // (Re)load from the first page whenever the patient, filter or reloadKey changes.
   const loadFirst = useCallback(() => {
     const id = ++gen.current
-    setStatus('loading')
-    setLoadingMore(false)
     api.timeline(patientId, filter, 1, pageSize).then(
       (res) => {
         if (id !== gen.current) return
@@ -143,12 +145,13 @@ export function MedicalTimeline({ patientId, filter, hrefFor, reloadKey = 0, per
 
   useEffect(() => {
     loadFirst()
-  }, [loadFirst, reloadKey])
+  }, [loadFirst])
 
   const loadMore = useCallback(() => {
     if (loadingMore || !hasMore) return
     const id = gen.current
     setLoadingMore(true)
+    setStatus('ready')
     api.timeline(patientId, filter, page + 1, pageSize).then(
       (res) => {
         if (id !== gen.current) return
@@ -160,6 +163,7 @@ export function MedicalTimeline({ patientId, filter, hrefFor, reloadKey = 0, per
       (err) => {
         if (id !== gen.current) return
         setError(err)
+        setStatus('error') // stops the scroll observer, which would otherwise retry in a tight loop
         setLoadingMore(false)
       },
     )
@@ -169,15 +173,15 @@ export function MedicalTimeline({ patientId, filter, hrefFor, reloadKey = 0, per
   const sentinel = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const el = sentinel.current
-    if (!el || !hasMore) return
+    if (!el || !hasMore || status === 'error') return
     const io = new IntersectionObserver((entries) => entries[0].isIntersecting && loadMore(), { rootMargin: '400px' })
     io.observe(el)
     return () => io.disconnect()
-  }, [hasMore, loadMore])
+  }, [hasMore, loadMore, status])
 
   if (status === 'loading') return <TimelineSkeleton />
   if (status === 'error' && items.length === 0) {
-    return <ErrorState error={error} title="Couldn't load the timeline" onRetry={loadFirst} />
+    return <ErrorState error={error} title="Couldn't load the timeline" onRetry={() => { setStatus('loading'); loadFirst() }} />
   }
   if (items.length === 0) {
     return filter === 'all' ? (
@@ -207,7 +211,7 @@ export function MedicalTimeline({ patientId, filter, hrefFor, reloadKey = 0, per
           </ol>
         </section>
       ))}
-      {hasMore && (
+      {hasMore && status !== 'error' && (
         <div ref={sentinel} className="flex justify-center py-4">
           {loadingMore ? <Spinner label="Loading older history" /> : (
             <Button variant="secondary" onClick={loadMore}>Load older history</Button>

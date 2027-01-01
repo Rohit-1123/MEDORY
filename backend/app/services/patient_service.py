@@ -2,13 +2,13 @@ import logging
 import re
 from datetime import date, datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.errors import AppError, not_found
-from app.models import MedicalRecord, Patient
+from app.models import AuthSession, MedicalRecord, Patient
 from app.repositories import patient_repo
 from app.security.crypto import lookup_hash
 from app.utils.dates import utcnow
@@ -45,7 +45,7 @@ def _to_out(p: Patient) -> PatientOut:
 def _summary(p: Patient, last_visit) -> PatientSummary:
     return PatientSummary(
         patient_id=p.patient_id, full_name=p.full_name, age=age_from(p.date_of_birth), gender=p.gender,
-        blood_group=p.blood_group, phone=p.phone, last_visit=last_visit,
+        phone=p.phone, last_visit=last_visit,
     )
 
 
@@ -161,9 +161,11 @@ def last_activity(db: Session, patient: Patient) -> date:
         .where(MedicalRecord.patient_id == patient.patient_id)
         .execution_options(include_deleted=True)
     ).one()
-    candidates = [patient.updated_at.date(), patient.created_at.date()]
-    candidates += [v.date() if isinstance(v, datetime) else v for v in row if v is not None]
-    return max(candidates)
+    return _latest(patient, *row)
+
+
+def _latest(patient: Patient, *dates: date | None) -> date:
+    return max(v.date() if isinstance(v, datetime) else v for v in (patient.updated_at, patient.created_at, *dates) if v)
 
 
 def retention_until(db: Session, patient: Patient) -> date:
@@ -172,13 +174,19 @@ def retention_until(db: Session, patient: Patient) -> date:
 
 def retention_report(db: Session) -> list[dict]:
     """Patients whose retention period has ended (candidates for erasure). Nothing is erased automatically."""
-    today = local_today()
+    today, years = local_today(), get_settings().retention_years
+    rows = db.execute(
+        select(Patient, func.max(MedicalRecord.updated_at), func.max(MedicalRecord.record_date))
+        .outerjoin(MedicalRecord, MedicalRecord.patient_id == Patient.patient_id)
+        .group_by(Patient.id).order_by(Patient.created_at)
+        .execution_options(include_deleted=True)
+    )
     out = []
-    for patient in db.scalars(select(Patient).order_by(Patient.created_at)):
-        until = retention_until(db, patient)
-        if until <= today:
+    for patient, *dates in rows:
+        last = _latest(patient, *dates)
+        if _add_years(last, years) <= today:
             out.append({"patient_id": patient.patient_id, "full_name": patient.full_name,
-                        "last_activity": last_activity(db, patient), "retention_until": until})
+                        "last_activity": last, "retention_until": _add_years(last, years)})
     return out
 
 
@@ -201,6 +209,7 @@ def delete_patient(db: Session, patient_id: str, reason: str, note: str | None) 
                 "the last activity). Choose another reason only if it truly applies.",
             )
     keys = patient_repo.storage_keys(db, patient.patient_id)
+    db.execute(delete(AuthSession).where(AuthSession.patient_id == patient.patient_id))  # no foreign key to cascade
     db.delete(patient)
     db.commit()
     _purge_files(keys)

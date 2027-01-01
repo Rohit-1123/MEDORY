@@ -17,7 +17,8 @@ _connect_args = {"check_same_thread": False} if _is_sqlite else {"connect_timeou
 # pool_pre_ping + pool_recycle: managed/serverless Postgres drops idle connections; reconnect transparently.
 # Small pool: free database tiers allow only a handful of connections.
 _pool = {} if _is_sqlite else {"pool_size": 5, "max_overflow": 5, "pool_recycle": 280}
-engine = create_engine(_settings.database_url, pool_pre_ping=True, connect_args=_connect_args, **_pool)
+engine = create_engine(_settings.database_url, pool_pre_ping=True, connect_args=_connect_args,
+                       hide_parameters=True, **_pool)  # errors are logged: keep patient data out of the log
 
 if _is_sqlite:
     @event.listens_for(engine, "connect")

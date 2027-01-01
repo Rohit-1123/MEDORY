@@ -6,13 +6,14 @@ import { BottomSheet } from '../../components/BottomSheet'
 import { ErrorState } from '../../components/EmptyState'
 import { ListSkeleton } from '../../components/LoadingSkeleton'
 import { PageHeader } from '../../components/PageHeader'
-import { useToast } from '../../components/Toast'
+import { useToast } from '../../components/useToast'
 import { Badge, Button, Card, FormError, SelectField, TextField } from '../../components/ui'
 import { useAsync } from '../../hooks/useAsync'
+import { useDebounced } from '../../hooks/useDebounced'
 import { Page } from '../../layouts/AppShell'
 import { api, errorMessage } from '../../services/api'
-import { useAuth } from '../../services/auth'
-import type { AuditVerify, BreakGlassEvent, DeletedItem, Role, StaffUser } from '../../types'
+import { useAuth } from '../../services/useAuth'
+import type { AuditEntry, AuditVerify, BreakGlassEvent, DeletedItem, Role, StaffUser } from '../../types'
 import { RECORD_LABELS, cn, dateTime, mediumDate } from '../../utils/format'
 
 const ROLES: { value: Role; label: string; blurb: string }[] = [
@@ -136,23 +137,24 @@ function ResetSheet({ user, onClose }: { user: StaffUser | null; onClose: () => 
 }
 
 function AuditLog() {
+  const toast = useToast()
   const [failuresOnly, setFailuresOnly] = useState(false)
   const [patient, setPatient] = useState('')
-  const [rows, setRows] = useState<import('../../types').AuditEntry[]>([])
-  const [more, setMore] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
-  const first = useAsync(async () => {
-    const data = await api.audit({ failures_only: failuresOnly, patient_id: patient.trim() || undefined })
-    setRows(data); setMore(data.length === 50)
-    return data
-  }, [failuresOnly, patient])
+  const pid = useDebounced(patient.trim(), 250)
+  const first = useAsync(() => api.audit({ failures_only: failuresOnly, patient_id: pid || undefined }), [failuresOnly, pid])
+  // Older pages belong to the first page they continue: after a filter change they no longer match and are ignored.
+  const [older, setOlder] = useState<{ of?: AuditEntry[]; pages: AuditEntry[][] }>({ pages: [] })
+  const pages = first.data ? [first.data, ...(older.of === first.data ? older.pages : [])] : []
+  const rows = pages.flat()
+  const more = pages[pages.length - 1]?.length === 50
 
   const loadMore = async () => {
     setLoadingMore(true)
     try {
-      const data = await api.audit({ failures_only: failuresOnly, patient_id: patient.trim() || undefined, before_id: rows[rows.length - 1]?.id })
-      setRows((r) => [...r, ...data]); setMore(data.length === 50)
-    } finally { setLoadingMore(false) }
+      const data = await api.audit({ failures_only: failuresOnly, patient_id: pid || undefined, before_id: rows[rows.length - 1]?.id })
+      setOlder({ of: first.data, pages: [...pages.slice(1), data] })
+    } catch (e) { toast.error(errorMessage(e)) } finally { setLoadingMore(false) }
   }
 
   return (

@@ -7,7 +7,7 @@ import { Logo } from '../../components/Logo'
 import { CodeField } from '../../components/TwoStep'
 import { Button, Card, FormError, TextField } from '../../components/ui'
 import { ApiError, api, errorMessage } from '../../services/api'
-import { useAuth } from '../../services/auth'
+import { useAuth } from '../../services/useAuth'
 import type { Me } from '../../types'
 
 export function StaffLogin() {

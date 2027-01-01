@@ -1,10 +1,11 @@
 import re
-from datetime import date, datetime
-from typing import Literal
+from datetime import date, datetime, timedelta
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.schemas.document import DocumentOut
+from app.utils.dates import local_today
 
 RecordType = Literal["consultation", "prescription", "lab_report", "admission", "document"]
 DETAIL_TYPES = ("consultation", "prescription", "lab_report", "admission")
@@ -91,8 +92,17 @@ class AdmissionIn(_Cleaned):
 
 # ---- record payloads -------------------------------------------------------------------------
 
+def _not_future(v: date) -> date:
+    if v > local_today() + timedelta(days=1):
+        raise ValueError("Record date cannot be in the future.")
+    return v
+
+
+RecordDate = Annotated[date, AfterValidator(_not_future)]
+
+
 class RecordBase(_Cleaned):
-    record_date: date
+    record_date: RecordDate
     title: str | None = Field(default=None, max_length=200)
     doctor_name: str | None = Field(default=None, max_length=120)
     department: str | None = Field(default=None, max_length=120)
@@ -101,17 +111,6 @@ class RecordBase(_Cleaned):
     prescription: PrescriptionIn | None = None
     lab_report: LabReportIn | None = None
     admission: AdmissionIn | None = None
-
-    @field_validator("record_date")
-    @classmethod
-    def _not_future(cls, v: date) -> date:
-        from datetime import timedelta
-
-        from app.utils.dates import local_today
-
-        if v > local_today() + timedelta(days=1):
-            raise ValueError("Record date cannot be in the future.")
-        return v
 
 
 class RecordCreate(RecordBase):

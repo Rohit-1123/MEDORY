@@ -34,7 +34,7 @@ def current_code(secret: str) -> str:
 
 def verify(secret: str, code: str, last_step: int | None) -> int | None:
     """Returns the matched time step (store it to block replay), or None. Accepts one step of clock drift."""
-    code = "".join(ch for ch in code if ch.isdigit())
+    code = "".join(ch for ch in code if ch.isascii() and ch.isdigit())
     if len(code) != 6:
         return None
     now = int(time.time()) // _STEP
@@ -56,7 +56,7 @@ def issue_ticket(user_id: int) -> str:
 
 def read_ticket(ticket: str) -> int | None:
     payload, _, sig = ticket.rpartition(".")
-    if not payload or not hmac.compare_digest(_sign(payload), sig):
+    if not payload or not hmac.compare_digest(_sign(payload).encode(), sig.encode()):
         return None
     user_id, expires, _nonce = payload.split(".")
     return int(user_id) if int(expires) >= time.time() else None

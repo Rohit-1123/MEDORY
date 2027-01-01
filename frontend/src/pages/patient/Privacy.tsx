@@ -5,13 +5,13 @@ import { BottomSheet, ConfirmDialog } from '../../components/BottomSheet'
 import { ErrorState } from '../../components/EmptyState'
 import { ListSkeleton } from '../../components/LoadingSkeleton'
 import { PageHeader } from '../../components/PageHeader'
-import { useToast } from '../../components/Toast'
+import { useToast } from '../../components/useToast'
 import { Badge, Button, Card, FormError, SectionTitle, SelectField, TextField } from '../../components/ui'
 import { useAsync } from '../../hooks/useAsync'
 import { Page } from '../../layouts/AppShell'
 import { api, errorMessage } from '../../services/api'
 import type { AccessLogEntry, ConsentPurpose, RecordType } from '../../types'
-import { RECORD_LABELS, cn, dateTime, timeLeft } from '../../utils/format'
+import { RECORD_LABELS, cn, dateTime, localDate, timeLeft } from '../../utils/format'
 
 const PURPOSES: Record<ConsentPurpose, { title: string; on: string; off: string }> = {
   treatment: {
@@ -38,6 +38,7 @@ const ACTIONS: Record<string, string> = {
   'record.update': 'Updated a record',
   'record.delete': 'Deleted a record',
   'document.upload': 'Uploaded a document',
+  'document.list': 'Viewed your list of documents',
   'document.access': 'Opened a document',
   'document.view': 'Viewed a document',
   'document.download': 'Downloaded a document',
@@ -244,7 +245,7 @@ function CareTeam() {
           {data.map((m, i) => (
             <li key={i} className="flex items-center justify-between gap-3 py-2">
               <span><span className="font-medium text-slate-900">{m.name}</span> <span className="text-[14px] capitalize text-slate-600">· {m.role}</span></span>
-              {m.kind === 'emergency' ? <Badge tone="red">Emergency access</Badge> : <span className="text-[13px] text-slate-500">until {dateTime(m.until).split(',')[0]}</span>}
+              {m.kind === 'emergency' ? <Badge tone="red">Emergency access</Badge> : <span className="text-[13px] text-slate-500">until {localDate(m.until)}</span>}
             </li>
           ))}
         </ul>
@@ -254,6 +255,7 @@ function CareTeam() {
 }
 
 function AccessLog() {
+  const toast = useToast()
   const [rows, setRows] = useState<AccessLogEntry[]>([])
   const [more, setMore] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -265,6 +267,7 @@ function AccessLog() {
   const loadMore = async () => {
     setBusy(true)
     try { const data = await api.myAccessLog(rows[rows.length - 1]?.id); setRows((r) => [...r, ...data]); setMore(data.length === 100) }
+    catch (e) { toast.error(errorMessage(e)) }
     finally { setBusy(false) }
   }
   if (first.loading && rows.length === 0) return <ListSkeleton rows={3} label="Loading access history" />

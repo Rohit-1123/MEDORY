@@ -1,9 +1,10 @@
 import { FileText, FlaskConical, History, Home, ShieldCheck } from 'lucide-react'
-import { Link, Outlet, useParams } from 'react-router-dom'
+import { Outlet, useNavigate, useParams } from 'react-router-dom'
 import { ErrorState, PatientNotFound } from '../components/EmptyState'
 import { ProfileSkeleton } from '../components/LoadingSkeleton'
 import { useAsync } from '../hooks/useAsync'
 import { ApiError, api } from '../services/api'
+import { useAuth } from '../services/useAuth'
 import type { PatientDetail } from '../types'
 import { AppShell, Page } from './AppShell'
 import type { NavItem } from './AppShell'
@@ -18,6 +19,11 @@ export function PatientLayout() {
   const base = `/patient/${encodeURIComponent(pid)}`
   const { data, error, loading, reload } = useAsync(() => api.getPatient(pid), [pid])
 
+  const { signOut } = useAuth()
+  const navigate = useNavigate()
+  // Sign out first: /patient sends anyone still signed in straight back to their record.
+  const exit = async () => { await signOut(); navigate('/patient', { replace: true }) }
+
   const items: NavItem[] = [
     { to: base, label: 'Home', icon: Home, end: true },
     { to: `${base}/history`, label: 'History', icon: History },
@@ -30,9 +36,9 @@ export function PatientLayout() {
     <AppShell
       subtitle="My Health Record" items={items}
       sidebarFooter={
-        <Link to="/patient" className="flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold text-slate-600 hover:bg-slate-100">
+        <button type="button" onClick={exit} className="flex min-h-11 w-full items-center rounded-xl px-3 text-sm font-semibold text-slate-600 hover:bg-slate-100">
           Not you? Exit record
-        </Link>
+        </button>
       }
     >
       {loading && !data ? (
@@ -42,7 +48,7 @@ export function PatientLayout() {
           {error instanceof ApiError && error.status === 404 ? (
             <>
               <PatientNotFound query={pid} />
-              <div className="mt-4 text-center"><Link to="/patient" className="font-semibold text-brand-700 underline">Try another Patient ID</Link></div>
+              <div className="mt-4 text-center"><button type="button" onClick={exit} className="font-semibold text-brand-700 underline">Try another Patient ID</button></div>
             </>
           ) : (
             <ErrorState error={error} onRetry={reload} />

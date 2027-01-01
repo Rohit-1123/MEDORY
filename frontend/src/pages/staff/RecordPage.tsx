@@ -8,12 +8,12 @@ import { ListSkeleton } from '../../components/LoadingSkeleton'
 import { PageHeader } from '../../components/PageHeader'
 import { RecordDetail } from '../../components/RecordDetail'
 import { RecordHistory } from '../../components/RecordHistory'
-import { useToast } from '../../components/Toast'
+import { useToast } from '../../components/useToast'
 import { Button, FormError, TextField } from '../../components/ui'
 import { useAsync } from '../../hooks/useAsync'
 import { Page } from '../../layouts/AppShell'
 import { api, errorMessage } from '../../services/api'
-import { useAuth } from '../../services/auth'
+import { useAuth } from '../../services/useAuth'
 
 export function StaffRecordPage() {
   const { pid = '', rid = '' } = useParams()

@@ -1,7 +1,7 @@
 import { Pencil, Plus, Star } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { useAuth } from '../../services/auth'
+import { useAuth } from '../../services/useAuth'
 import { AddRecordSheet } from '../../components/AddRecordSheet'
 import { CareTeamCard, ConsentCard, EmergencyBanner, RestrictedPanel } from '../../components/CareAccess'
 import { ErrorState, PatientNotFound } from '../../components/EmptyState'
@@ -10,7 +10,8 @@ import { ProfileSkeleton } from '../../components/LoadingSkeleton'
 import { FilterChips, MedicalTimeline } from '../../components/MedicalTimeline'
 import { PageHeader } from '../../components/PageHeader'
 import { PatientOverview } from '../../components/PatientOverview'
-import { Button, linkButtonClass } from '../../components/ui'
+import { linkButtonClass } from '../../components/buttonStyles'
+import { Button } from '../../components/ui'
 import { useAsync } from '../../hooks/useAsync'
 import { Page } from '../../layouts/AppShell'
 import { ApiError, api } from '../../services/api'
@@ -102,7 +103,7 @@ export function PatientWorkspace() {
           <MedicalTimeline
             patientId={patient.patient_id} filter={filter} reloadKey={reloadKey}
             hrefFor={(item) => `${base}/records/${item.id}`}
-            onAddFirst={() => setSheetOpen(true)}
+            onAddFirst={canWrite ? () => setSheetOpen(true) : undefined}
           />
         </section> : <div className="xl:col-start-2 xl:row-span-2 xl:row-start-1"><RestrictedPanel patient={patient} onUnlocked={saved} /></div>}
       </div>
@@ -114,7 +115,7 @@ export function PatientWorkspace() {
         </Button>
       </div>}
 
-      <AddRecordSheet open={sheetOpen} patientId={patient.patient_id} onClose={closeSheet} onSaved={saved} />
+      <AddRecordSheet open={sheetOpen && canWrite} patientId={patient.patient_id} onClose={closeSheet} onSaved={saved} />
     </Page>
   )
 }

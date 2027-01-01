@@ -72,6 +72,9 @@ function UploadFailedPanel({ detail, onRetry, onSkip }: { detail: string; onRetr
   )
 }
 
+/** PUT replaces the whole record: start from what it holds, so fields a form doesn't show aren't erased. */
+const keep = (r: MedicalRecord) => ({ title: r.title, doctor_name: r.doctor_name, department: r.department, description: r.description })
+
 interface FormProps {
   patientId: string
   editing?: MedicalRecord | null
@@ -123,7 +126,7 @@ export function ConsultationForm({ patientId, editing, onDone, onBusy, amendReas
         record_date: v.date, doctor_name: nn(v.doctor), department: nn(v.department),
         consultation: { symptoms: nn(v.symptoms), diagnosis: nn(v.diagnosis), clinical_notes: nn(v.notes), follow_up: nn(v.followUp) },
       }
-      if (editing) await api.updateRecord(editing.id, { ...payload, amend_reason: amendReason || undefined })
+      if (editing) await api.updateRecord(editing.id, { ...keep(editing), ...payload, amend_reason: amendReason || undefined })
       else await api.createRecord({ ...payload, patient_id: patientId, record_type: 'consultation' })
       return editing ? 'Record updated successfully.' : 'Consultation added successfully.'
     })
@@ -187,7 +190,7 @@ export function PrescriptionForm({ patientId, editing, onDone, onBusy, amendReas
           })),
         },
       }
-      if (editing) await api.updateRecord(editing.id, { ...payload, amend_reason: amendReason || undefined })
+      if (editing) await api.updateRecord(editing.id, { ...keep(editing), ...payload, amend_reason: amendReason || undefined })
       else await api.createRecord({ ...payload, patient_id: patientId, record_type: 'prescription' })
       return editing ? 'Record updated successfully.' : 'Prescription added successfully.'
     })
@@ -276,7 +279,7 @@ export function LabReportForm({ patientId, editing, onDone, onBusy, amendReason 
           },
         }
         saved.current = editing
-          ? await api.updateRecord(editing.id, { ...payload, amend_reason: amendReason || undefined })
+          ? await api.updateRecord(editing.id, { ...keep(editing), ...payload, amend_reason: amendReason || undefined })
           : await api.createRecord({ ...payload, patient_id: patientId, record_type: 'lab_report' })
       }
       if (file) {
@@ -355,7 +358,7 @@ export function AdmissionForm({ patientId, editing, onDone, onBusy, amendReason 
         record_date: v.admitted, doctor_name: nn(v.doctor), department: nn(v.department),
         admission: { admission_date: v.admitted, discharge_date: v.discharged || null, reason: nn(v.reason), diagnosis: nn(v.diagnosis) },
       }
-      if (editing) await api.updateRecord(editing.id, { ...payload, amend_reason: amendReason || undefined })
+      if (editing) await api.updateRecord(editing.id, { ...keep(editing), ...payload, amend_reason: amendReason || undefined })
       else await api.createRecord({ ...payload, patient_id: patientId, record_type: 'admission' })
       return editing ? 'Record updated successfully.' : 'Admission added successfully.'
     })
@@ -398,7 +401,7 @@ export function DocumentForm({ patientId, editing, onDone, onBusy }: FormProps) 
     if (Object.keys(e).length) return
     flow.run(async (upload) => {
       if (editing) {
-        await api.updateRecord(editing.id, { record_date: v.date, title: v.name.trim(), description: nn(v.description) ?? null })
+        await api.updateRecord(editing.id, { ...keep(editing), record_date: v.date, title: v.name.trim(), description: nn(v.description) ?? null })
         if (file) await upload(file, { patient_id: patientId, record_id: editing.id, document_name: v.name.trim(), document_type: v.type })
         return 'Record updated successfully.'
       }

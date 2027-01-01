@@ -74,7 +74,8 @@ def decrypt_bytes(blob: bytes) -> bytes:
 
 
 def encrypt_text(value: str | None) -> str | None:
-    if not value or value.startswith(_TEXT_PREFIX):
+    # Never skip text that merely starts with the prefix: someone can type "enc1:", and it must decrypt like the rest.
+    if not value:
         return value  # empty strings stay comparable (`column != ""` filters)
     nonce = os.urandom(12)
     return _TEXT_PREFIX + base64.urlsafe_b64encode(nonce + _aead().encrypt(nonce, value.encode(), None)).decode()

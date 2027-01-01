@@ -4,7 +4,7 @@ import type { PatientSummary } from '../types'
 import { cn, mediumDate } from '../utils/format'
 import { shortcuts, useShortcuts } from '../utils/shortcuts'
 
-export const maskPhone = (phone: string) => (phone.length > 4 ? `•••• ${phone.slice(-4)}` : phone)
+const maskPhone = (phone: string) => (phone.length > 4 ? `•••• ${phone.slice(-4)}` : phone)
 
 interface Props {
   patient: Pick<PatientSummary, 'patient_id' | 'full_name'> & Partial<PatientSummary>

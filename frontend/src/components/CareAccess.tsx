@@ -3,11 +3,11 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useAsync } from '../hooks/useAsync'
 import { api, errorMessage } from '../services/api'
-import { useAuth } from '../services/auth'
+import { useAuth } from '../services/useAuth'
 import type { ConsentPurpose, PatientDetail } from '../types'
-import { dateTime, timeLeft } from '../utils/format'
+import { dateTime, localDate, timeLeft } from '../utils/format'
 import { BottomSheet, ConfirmDialog } from './BottomSheet'
-import { useToast } from './Toast'
+import { useToast } from './useToast'
 import { Badge, Button, Card, FormError, SectionTitle, SelectField, TextArea, TextField } from './ui'
 
 const ROLE_LABEL: Record<string, string> = { admin: 'Administrator', doctor: 'Doctor', nurse: 'Nurse', receptionist: 'Front desk' }
@@ -114,7 +114,7 @@ export function CareTeamCard({ patientId, onChanged }: { patientId: string; onCh
               <div className="min-w-0">
                 <p className="truncate font-medium text-slate-900">{g.user_name}{g.user_id === me.user?.id && <span className="text-slate-500"> (you)</span>}</p>
                 <p className="text-[13px] text-slate-600">
-                  {ROLE_LABEL[g.user_role] ?? g.user_role} · {g.kind === 'emergency' ? <Badge tone="red">Emergency</Badge> : 'until'} {g.kind === 'care' ? dateTime(g.expires_at).split(',')[0] : `ends ${timeLeft(g.expires_at)}`}
+                  {ROLE_LABEL[g.user_role] ?? g.user_role} · {g.kind === 'emergency' ? <Badge tone="red">Emergency</Badge> : 'until'} {g.kind === 'care' ? localDate(g.expires_at) : `ends ${timeLeft(g.expires_at)}`}
                 </p>
               </div>
               {manage && g.kind === 'care' && (

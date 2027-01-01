@@ -113,6 +113,7 @@ def update_record(db: Session, record_id: int, payload: RecordUpdate, by: str = 
     if rtype in DETAIL_TYPES and getattr(payload, rtype) is None:
         raise bad_request("VALIDATION_ERROR", f"Missing '{rtype}' details.")
 
+    record.updated_at = utcnow()  # explicit: editing only the detail row wouldn't touch it, and retention counts from it
     record.record_date = payload.record_date
     record.doctor_name = payload.doctor_name
     record.department = payload.department

@@ -219,7 +219,7 @@ def test_encryption_helpers():
     assert encrypt_text("") == "" and encrypt_text(None) is None
     token = encrypt_text("secret")
     assert token != encrypt_text("secret")  # random nonce
-    assert decrypt_text(token) == "secret" and encrypt_text(token) == token  # never double-encrypted
+    assert decrypt_text(token) == "secret"
     assert decrypt_bytes(encrypt_bytes(PDF)) == PDF and decrypt_bytes(PDF) == PDF
 
 

@@ -175,7 +175,6 @@ class PatientSummary(BaseModel):
     full_name: str
     age: int
     gender: str
-    blood_group: str | None
     phone: str
     last_visit: date | None
 

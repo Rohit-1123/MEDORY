@@ -51,7 +51,6 @@ export interface PatientSummary {
   full_name: string
   age: number
   gender: string
-  blood_group: string | null
   phone: string
   last_visit: string | null
 }

@@ -66,7 +66,7 @@ def get_principal(request: Request, db: Session = Depends(get_db)) -> Principal:
     if request.method not in SAFE_METHODS:
         check_origin(request)
         sent = request.headers.get("x-csrf-token", "")
-        if not sent or not hmac.compare_digest(sent, principal.session.csrf_token):
+        if not sent or not hmac.compare_digest(sent.encode(), principal.session.csrf_token.encode()):
             raise AppError(403, "CSRF_FAILED", "Your session could not be verified. Refresh the page and try again.")
     return principal
 
@@ -119,4 +119,5 @@ def authorize_record_patient(db: Session, p: Principal, patient_id: str, permiss
     if p.kind == "staff":
         _check_staff(db, p, patient_id, permission)
     elif p.patient_id != patient_id or not permission.endswith(":read"):
-        raise AppError(404, "RECORD_NOT_FOUND", "That record does not exist or was deleted.")
+        kind = permission.split(":")[0]  # same answer as for an ID that doesn't exist, so IDs can't be probed
+        raise AppError(404, f"{kind.upper()}_NOT_FOUND", f"That {kind} does not exist or was deleted.")

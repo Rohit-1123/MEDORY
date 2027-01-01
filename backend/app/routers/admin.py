@@ -15,7 +15,7 @@ from app.models import AccessGrant, AuditLog, DataRequest, Document, MedicalReco
 from app.security.audit import audit, verify_chain
 from app.security.deps import require
 from app.security.passwords import hash_password, validate_password_strength
-from app.security.principal import ROLES, Principal
+from app.security.principal import ROLES, Principal, StaffName
 from app.security.sessions import destroy_user_sessions
 from app.services import document_service, patient_service, record_service
 from app.utils.dates import utcnow
@@ -41,14 +41,14 @@ class UserOut(BaseModel):
 
 
 class UserCreate(BaseModel):
-    name: str = Field(min_length=2, max_length=120)
+    name: StaffName
     email: str = Field(max_length=200)
     role: str
     password: str = Field(max_length=200)
 
 
 class UserPatch(BaseModel):
-    name: str | None = Field(default=None, min_length=2, max_length=120)
+    name: StaffName | None = None
     role: str | None = None
     is_active: bool | None = None
 

@@ -132,6 +132,9 @@ def patient_timeline(
 
 
 @router.get("/{patient_id}/documents", response_model=list[DocumentOut])
-def patient_documents(patient_id: str, db: Session = Depends(get_db), p: Principal = Depends(get_principal)):
+def patient_documents(
+    patient_id: str, request: Request, db: Session = Depends(get_db), p: Principal = Depends(get_principal),
+):
     pid = resolve_patient_id(db, p, patient_id, "document:read")
+    audit(db, p, "document.list", request=request, resource_type="patient", resource_id=pid, patient_id=pid)
     return document_service.list_for_patient(db, pid)

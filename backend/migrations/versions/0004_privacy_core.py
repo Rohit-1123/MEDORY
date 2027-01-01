@@ -26,6 +26,12 @@ ENCRYPTED = {
 }
 
 
+def _encrypt(value):
+    if value is not None and not isinstance(value, str):
+        value = str(value)
+    return value if value and value.startswith("enc1:") else encrypt_text(value)  # safe to re-run
+
+
 def upgrade() -> None:
     bind = op.get_bind()
     is_pg = bind.dialect.name == "postgresql"
@@ -68,7 +74,7 @@ def upgrade() -> None:
     for table, columns in ENCRYPTED.items():
         rows = bind.execute(sa.text(f"SELECT id, {', '.join(columns)} FROM {table}")).mappings().all()
         for row in rows:
-            values = {c: encrypt_text(row[c] if isinstance(row[c], str) or row[c] is None else str(row[c])) for c in columns}
+            values = {c: _encrypt(row[c]) for c in columns}
             if values != {c: row[c] for c in columns}:
                 sets = ", ".join(f"{c} = :{c}" for c in columns)
                 bind.execute(sa.text(f"UPDATE {table} SET {sets} WHERE id = :id"), {**values, "id": row["id"]})

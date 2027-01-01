@@ -9,7 +9,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.demo import assign_demo_user, seed_demo_patients
+from app.demo import DEMO_SOURCE, assign_demo_user, seed_demo_patients
 from app.database import get_db
 from app.errors import AppError
 from app.models import AuthSession, Patient, User
@@ -18,7 +18,7 @@ from app.security import mfa, throttle
 from app.security.audit import audit
 from app.security.deps import check_origin, get_principal, optional_principal
 from app.security.passwords import dummy_hash, hash_password, validate_password_strength, verify_password
-from app.security.principal import Principal
+from app.security.principal import Principal, StaffName
 from app.security.sessions import (
     client_ip, clear_cookie, create_session, destroy_session, idle_limit, set_cookie,
 )
@@ -41,7 +41,7 @@ class ChangePasswordIn(BaseModel):
 
 
 class RegisterIn(BaseModel):
-    name: str = Field(min_length=2, max_length=120)
+    name: StaffName
     email: str = Field(max_length=200)
     password: str = Field(max_length=200)
 
@@ -112,6 +112,7 @@ def login(payload: LoginIn, request: Request, response: Response, db: Session = 
         audit(db, None, "auth.login", request=request, success=False, actor_label=email[:200], detail="invalid credentials")
         raise AppError(401, "INVALID_CREDENTIALS", "Invalid email or password.")
 
+    throttle.refund(db, f"ip:{client_ip(request)}")
     if user.mfa_enabled:
         # Password was right; no session until the authenticator code is checked too. Failure counters are only
         # reset after the code, so re-entering the password can't buy unlimited code guesses.
@@ -233,7 +234,9 @@ def demo_login(payload: DemoIn, request: Request, response: Response, db: Sessio
     throttle.rate_limit(db, f"demo:{client_ip(request)}", limit=30)
     seed_demo_patients(db)
     if payload.kind == "patient":
-        patient = db.scalar(select(Patient).order_by(Patient.id))
+        patient = db.scalar(select(Patient).where(Patient.consent_by == DEMO_SOURCE).order_by(Patient.id))
+        if patient is None:  # the database holds real patients only
+            raise AppError(404, "NO_DEMO_PATIENT", "There is no sample patient in this database.")
         token, session = create_session(db, request, kind="patient", patient_id=patient.patient_id)
         principal = Principal(kind="patient", session=session, patient_id=patient.patient_id)
         audit(db, principal, "auth.demo_login", request=request, patient_id=patient.patient_id)
@@ -271,6 +274,7 @@ def patient_login(payload: PatientLogin, request: Request, response: Response, d
         raise AppError(401, "VERIFICATION_FAILED", "We couldn't verify those details. Check them and try again.")
 
     throttle.reset(db, key)
+    throttle.refund(db, f"ip:{client_ip(request)}")
     token, session = create_session(db, request, kind="patient", patient_id=patient.patient_id)
     set_cookie(response, token)
     principal = Principal(kind="patient", session=session, patient_id=patient.patient_id)

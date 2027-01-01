@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom'
 import { AddPatientForm } from '../../components/AddPatientForm'
 import { PageHeader } from '../../components/PageHeader'
-import { useToast } from '../../components/Toast'
+import { useToast } from '../../components/useToast'
 import { Page } from '../../layouts/AppShell'
 import { api } from '../../services/api'
 

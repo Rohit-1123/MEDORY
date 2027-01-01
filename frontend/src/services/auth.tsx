@@ -1,23 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Navigate, useLocation, useParams } from 'react-router-dom'
 import { ProfileSkeleton } from '../components/LoadingSkeleton'
 import type { Me } from '../types'
 import { api, setCsrfToken } from './api'
+import { Ctx, useAuth } from './useAuth'
+import type { AuthApi } from './useAuth'
 
-interface AuthApi {
-  me: Me
-  loading: boolean
-  notice: string | null
-  isStaff: boolean
-  isPatient: boolean
-  can: (permission: string) => boolean
-  signedIn: (me: Me) => void
-  signOut: (notice?: string) => Promise<void>
-  clearNotice: () => void
-}
-
-const Ctx = createContext<AuthApi | null>(null)
 const ANON: Me = { authenticated: false }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -57,7 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Sign out on inactivity, so an unattended shared screen doesn't stay open.
   const idle = me.authenticated ? me.idle_minutes ?? 30 : 0
-  const lastActivity = useRef(Date.now())
+  const lastActivity = useRef(0) // set when the timer starts
   useEffect(() => {
     if (!idle) return
     lastActivity.current = Date.now()
@@ -84,12 +73,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }), [me, loading, notice, apply, signOut])
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
-}
-
-export function useAuth(): AuthApi {
-  const ctx = useContext(Ctx)
-  if (!ctx) throw new Error('useAuth must be used inside <AuthProvider>')
-  return ctx
 }
 
 export function RequireStaff({ children, permission }: { children: ReactNode; permission?: string }) {

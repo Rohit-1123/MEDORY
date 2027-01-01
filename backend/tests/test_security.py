@@ -393,3 +393,22 @@ def test_demo_mode_off_disables_the_bypass_and_the_account(anon, monkeypatch):
     assert r.status_code == 404 and other.get("/api/auth/me").json()["demo_mode"] is False
     ensure_first_admin()
     assert anon.get("/api/patients").status_code == 401  # the demo account was deactivated, ending its session
+
+
+def test_spoofed_forwarded_for_cannot_dodge_ip_limit():
+    from types import SimpleNamespace
+    from app.config import get_settings
+    from app.security.sessions import client_ip
+
+    req = SimpleNamespace(headers={"x-forwarded-for": "6.6.6.6, 203.0.113.9"}, client=SimpleNamespace(host="10.0.0.1"))
+    assert client_ip(req) == "10.0.0.1"  # development: header ignored
+    s = get_settings()
+    object.__setattr__(s, "app_env", "production")
+    try:
+        assert client_ip(req) == "203.0.113.9"  # production: only the proxy-appended (rightmost) hop
+    finally:
+        object.__setattr__(s, "app_env", "development")
+
+
+def test_ready_endpoint_checks_database(anon):
+    assert anon.get("/api/health/ready").json() == {"status": "ok"}

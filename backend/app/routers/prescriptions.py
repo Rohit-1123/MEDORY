@@ -1,11 +1,9 @@
-from datetime import date
-
 from fastapi import APIRouter, Depends, Request
-from pydantic import BaseModel, Field
+from pydantic import Field
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.schemas.record import PrescriptionIn, RecordOut
+from app.schemas.record import PrescriptionIn, RecordBase, RecordOut
 from app.security.audit import audit
 from app.security.deps import authorize_record_patient, get_principal, require, resolve_patient_id
 from app.security.principal import Principal
@@ -14,11 +12,8 @@ from app.services import prescription_service
 router = APIRouter(prefix="/prescriptions", tags=["prescriptions"])
 
 
-class PrescriptionCreate(BaseModel):
+class PrescriptionCreate(RecordBase):  # same limits as /records
     patient_id: str = Field(min_length=3, max_length=30)
-    record_date: date
-    doctor_name: str | None = None
-    department: str | None = None
     prescription: PrescriptionIn
 
 

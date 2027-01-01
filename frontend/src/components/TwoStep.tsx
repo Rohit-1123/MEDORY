@@ -3,8 +3,8 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, errorMessage } from '../services/api'
-import { useAuth } from '../services/auth'
-import { useToast } from './Toast'
+import { useAuth } from '../services/useAuth'
+import { useToast } from './useToast'
 import { Badge, Button, Card, FormError, SectionTitle, TextField } from './ui'
 
 /** Six-digit code input shared by setup and sign-in. */

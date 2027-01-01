@@ -3,14 +3,14 @@ import { useState } from 'react'
 import { useAsync } from '../hooks/useAsync'
 import { api, errorMessage } from '../services/api'
 import type { DocumentMeta } from '../types'
-import { formatBytes, mediumDate, mimeLabel } from '../utils/format'
+import { formatBytes, localDate, mimeLabel } from '../utils/format'
 import { BottomSheet, ConfirmDialog } from './BottomSheet'
 import { ErrorState } from './EmptyState'
 import { Skeleton } from './LoadingSkeleton'
-import { useToast } from './Toast'
+import { useToast } from './useToast'
 import { Button } from './ui'
 
-/** Fetches a short-lived signed URL, then previews the file. */
+/** Looks up the file (logged), then previews it. */
 function ViewerBody({ documentId }: { documentId: number }) {
   const { data, error, loading, reload } = useAsync(() => api.getDocument(documentId), [documentId])
   if (loading) return <Skeleton className="h-80 w-full" />
@@ -27,7 +27,7 @@ function ViewerBody({ documentId }: { documentId: number }) {
         )}
       </div>
       <p className="mt-2 text-[13px] text-slate-600">
-        {data.original_filename} · {formatBytes(data.file_size)}. This link expires in {Math.round(data.expires_in / 60)} minutes.
+        {data.original_filename} · {formatBytes(data.file_size)}
       </p>
       <div className="mt-4 grid grid-cols-2 gap-3">
         <a
@@ -104,7 +104,7 @@ export function DocumentList({ documents, canDelete, onChanged, viewLabel = 'Vie
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[16px] font-semibold text-slate-900">{doc.document_name}</p>
-                  <p className="text-[13px] text-slate-600">{mediumDate(doc.created_at)} · {mimeLabel(doc.mime_type)} · {formatBytes(doc.file_size)}</p>
+                  <p className="text-[13px] text-slate-600">{localDate(doc.created_at)} · {mimeLabel(doc.mime_type)} · {formatBytes(doc.file_size)}</p>
                 </div>
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
@@ -130,7 +130,7 @@ export function DocumentList({ documents, canDelete, onChanged, viewLabel = 'Vie
       </BottomSheet>
       <ConfirmDialog
         open={!!deleting} title="Delete document?" loading={busy}
-        message="The file will be permanently removed from this patient's record."
+        message="It disappears from this patient's record. The file is kept for the legal retention period and an administrator can restore it."
         onCancel={() => setDeleting(null)} onConfirm={remove}
       />
     </>

@@ -4,7 +4,7 @@ import type { MedicalRecord, RecordType } from '../types'
 import { BottomSheet } from './BottomSheet'
 import { AdmissionForm, ConsultationForm, DocumentForm, LabReportForm, PrescriptionForm } from './RecordForms'
 import { RECORD_META } from './recordMeta'
-import { useToast } from './Toast'
+import { useToast } from './useToast'
 import { TextField } from './ui'
 
 const CHOICES: { type: RecordType; blurb: string }[] = [

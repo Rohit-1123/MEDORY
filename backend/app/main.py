@@ -6,7 +6,7 @@ from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
-from fastapi import APIRouter, FastAPI, Request
+from fastapi import APIRouter, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -93,11 +93,46 @@ _CSP = "; ".join([
 ])
 
 
+def _max_body() -> int:
+    return get_settings().max_upload_bytes + 1024 * 1024  # room for the other form fields
+
+
+def _too_large() -> str:
+    return f"File is larger than the {get_settings().max_upload_size_mb} MB limit."
+
+
+class BodyLimit:
+    """Counts bytes as they arrive: a chunked request has no Content-Length to check up front."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        seen = 0
+
+        async def limited():
+            nonlocal seen
+            message = await receive()
+            seen += len(message.get("body", b""))
+            if seen > _max_body():
+                raise HTTPException(413, _too_large())
+            return message
+
+        await self.app(scope, limited if scope["type"] == "http" else receive, send)
+
+
+app.add_middleware(BodyLimit)
+
+
 @app.middleware("http")
 async def security_middleware(request: Request, call_next):
     s = get_settings()
     if s.is_production and request.headers.get("x-forwarded-proto", "https") == "http" and request.url.path != "/api/health":
         return RedirectResponse(str(request.url.replace(scheme="https")), status_code=308)
+    # The body is parsed before sign-in is checked, so cap it here or anyone could fill the disk with one request.
+    length = request.headers.get("content-length", "")
+    if length.isdigit() and int(length) > _max_body():
+        return JSONResponse({"error": "FILE_TOO_LARGE", "message": _too_large()}, 413)
     response = await call_next(request)
     h = response.headers
     h["Content-Security-Policy"] = _CSP

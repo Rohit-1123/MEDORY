@@ -4,14 +4,15 @@ import { DashboardStats } from '../../components/DashboardStats'
 import { ListSkeleton } from '../../components/LoadingSkeleton'
 import { PatientCard } from '../../components/PatientCard'
 import { PatientSearch } from '../../components/PatientSearch'
-import { Badge, Card, SectionTitle, linkButtonClass } from '../../components/ui'
+import { linkButtonClass } from '../../components/buttonStyles'
+import { Badge, Card, SectionTitle } from '../../components/ui'
 import { useAsync } from '../../hooks/useAsync'
 import { api, errorMessage } from '../../services/api'
-import { mediumDate, timeLeft } from '../../utils/format'
+import { localDate, timeLeft } from '../../utils/format'
 import { Page } from '../../layouts/AppShell'
 import { Logo } from '../../components/Logo'
 import { useShortcuts } from '../../utils/shortcuts'
-import { useAuth } from '../../services/auth'
+import { useAuth } from '../../services/useAuth'
 
 const workspaceHref = (id: string) => `/staff/patients/${encodeURIComponent(id)}`
 
@@ -76,7 +77,7 @@ function MyPatients() {
                 </span>
                 {p.kind === 'emergency'
                   ? <Badge tone="red">Emergency · ends {timeLeft(p.expires_at)}</Badge>
-                  : <span className="shrink-0 text-[13px] text-slate-500">until {mediumDate(p.expires_at)}</span>}
+                  : <span className="shrink-0 text-[13px] text-slate-500">until {localDate(p.expires_at)}</span>}
               </Link>
             </li>
           ))}

@@ -1,4 +1,7 @@
 from dataclasses import dataclass
+from typing import Annotated
+
+from pydantic import StringConstraints
 
 from app.models import AuthSession, User
 
@@ -20,6 +23,7 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
     "receptionist": frozenset({"patient:read", "patient:write", "dashboard:read", "careteam:manage"}),
 }
 ROLES = tuple(ROLE_PERMISSIONS)
+StaffName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=120)]
 
 
 @dataclass
@@ -47,4 +51,5 @@ class Principal:
 
     @property
     def label(self) -> str:
-        return f"{self.user.name} <{self.user.email}> [{self.user.role}]" if self.user else f"patient {self.patient_id}"
+        # 200 = the audit/grant columns. Longer labels make PostgreSQL refuse the row, losing the audit entry.
+        return f"{self.user.name} <{self.user.email}> [{self.user.role}]"[:200] if self.user else f"patient {self.patient_id}"

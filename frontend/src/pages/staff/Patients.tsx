@@ -2,9 +2,9 @@ import { Info, Plus } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { PageHeader } from '../../components/PageHeader'
 import { PatientSearch } from '../../components/PatientSearch'
-import { linkButtonClass } from '../../components/ui'
+import { linkButtonClass } from '../../components/buttonStyles'
 import { Page } from '../../layouts/AppShell'
-import { useAuth } from '../../services/auth'
+import { useAuth } from '../../services/useAuth'
 
 export function Patients() {
   const [params] = useSearchParams()
