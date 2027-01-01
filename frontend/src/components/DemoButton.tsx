@@ -2,7 +2,7 @@ import { FlaskConical } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, errorMessage } from '../services/api'
-import { useAuth } from '../services/auth'
+import { useAuth } from '../services/useAuth'
 import { Button } from './ui'
 
 /** Skips sign-in by entering a sample account. Rendered only while the server has DEMO_MODE on. */

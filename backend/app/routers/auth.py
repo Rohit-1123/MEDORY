@@ -9,16 +9,16 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.demo import seed_demo_patients
+from app.demo import DEMO_SOURCE, assign_demo_user, seed_demo_patients
 from app.database import get_db
 from app.errors import AppError
 from app.models import AuthSession, Patient, User
 from app.schemas.patient import PatientLogin
-from app.security import throttle
+from app.security import mfa, throttle
 from app.security.audit import audit
 from app.security.deps import check_origin, get_principal, optional_principal
 from app.security.passwords import dummy_hash, hash_password, validate_password_strength, verify_password
-from app.security.principal import Principal
+from app.security.principal import Principal, StaffName
 from app.security.sessions import (
     client_ip, clear_cookie, create_session, destroy_session, idle_limit, set_cookie,
 )
@@ -41,8 +41,21 @@ class ChangePasswordIn(BaseModel):
 
 
 class RegisterIn(BaseModel):
-    name: str = Field(min_length=2, max_length=120)
+    name: StaffName
     email: str = Field(max_length=200)
+    password: str = Field(max_length=200)
+
+
+class MfaLoginIn(BaseModel):
+    ticket: str = Field(max_length=200)
+    code: str = Field(max_length=12)
+
+
+class MfaCodeIn(BaseModel):
+    code: str = Field(max_length=12)
+
+
+class MfaDisableIn(BaseModel):
     password: str = Field(max_length=200)
 
 
@@ -66,6 +79,10 @@ def me_payload(p: Principal | None) -> dict:
         "patient_id": p.patient_id,
         "permissions": sorted(p.permissions),
         "must_change_password": bool(p.user and p.user.must_change_password),
+        "mfa_enabled": bool(p.user and p.user.mfa_enabled),
+        "mfa_setup_required": bool(
+            p.user and get_settings().require_mfa and not p.user.mfa_enabled and p.user.email != "demo@medory.local"
+        ),
         "csrf_token": p.session.csrf_token,
         "idle_minutes": int(idle_limit(p.kind).total_seconds() // 60),
     }
@@ -95,7 +112,17 @@ def login(payload: LoginIn, request: Request, response: Response, db: Session = 
         audit(db, None, "auth.login", request=request, success=False, actor_label=email[:200], detail="invalid credentials")
         raise AppError(401, "INVALID_CREDENTIALS", "Invalid email or password.")
 
+    throttle.refund(db, f"ip:{client_ip(request)}")
+    if user.mfa_enabled:
+        # Password was right; no session until the authenticator code is checked too. Failure counters are only
+        # reset after the code, so re-entering the password can't buy unlimited code guesses.
+        audit(db, None, "auth.login", request=request, actor_label=email[:200], detail="password ok, awaiting code")
+        return {"authenticated": False, "mfa_required": True, "mfa_ticket": mfa.issue_ticket(user.id), **_flags()}
     throttle.reset(db, key)
+    return _start_staff_session(db, request, response, user)
+
+
+def _start_staff_session(db: Session, request: Request, response: Response, user: User) -> dict:
     user.last_login_at = utcnow()
     db.commit()
     token, session = create_session(db, request, kind="staff", user_id=user.id)
@@ -103,6 +130,74 @@ def login(payload: LoginIn, request: Request, response: Response, db: Session = 
     principal = Principal(kind="staff", session=session, user=user)
     audit(db, principal, "auth.login", request=request)
     return me_payload(principal)
+
+
+@router.post("/login/mfa")
+def login_mfa(payload: MfaLoginIn, request: Request, response: Response, db: Session = Depends(get_db)):
+    """Second step: the 6-digit code from the authenticator app."""
+    check_origin(request)
+    user_id = mfa.read_ticket(payload.ticket)
+    user = db.get(User, user_id) if user_id else None
+    if user is None or not user.is_active or not user.mfa_enabled:
+        raise AppError(401, "MFA_TICKET_EXPIRED", "Your sign-in timed out. Enter your password again.")
+    key = f"user:{user.email}"
+    throttle.ensure_not_locked(db, key)
+    step = mfa.verify(user.mfa_secret, payload.code, user.mfa_last_step)
+    if step is None:
+        throttle.register_failure(db, key)
+        audit(db, None, "auth.login", request=request, success=False, actor_label=user.email, detail="wrong code")
+        raise AppError(401, "INVALID_CODE", "That code isn't right. Check your authenticator app and try again.")
+    throttle.reset(db, key)
+    user.mfa_last_step = step
+    return _start_staff_session(db, request, response, user)
+
+
+def _staff(p: Principal) -> User:
+    if p.kind != "staff":
+        raise AppError(403, "FORBIDDEN", "Only staff accounts use two-step sign-in.")
+    return p.user
+
+
+@router.post("/mfa/setup")
+def mfa_setup(request: Request, db: Session = Depends(get_db), p: Principal = Depends(get_principal)):
+    """Start enrolment: show this secret as a QR code / text in the authenticator app, then confirm with a code."""
+    user = _staff(p)
+    if user.mfa_enabled:
+        raise AppError(409, "MFA_ALREADY_ENABLED", "Two-step sign-in is already on.")
+    user.mfa_secret = mfa.new_secret()
+    db.commit()
+    audit(db, p, "auth.mfa_setup", request=request)
+    return {"secret": user.mfa_secret, "otpauth_uri": mfa.otpauth_uri(user.mfa_secret, user.email)}
+
+
+@router.post("/mfa/enable")
+def mfa_enable(payload: MfaCodeIn, request: Request, db: Session = Depends(get_db), p: Principal = Depends(get_principal)):
+    user = _staff(p)
+    if user.mfa_enabled:
+        raise AppError(409, "MFA_ALREADY_ENABLED", "Two-step sign-in is already on.")
+    step = mfa.verify(user.mfa_secret, payload.code, None) if user.mfa_secret else None
+    if step is None:
+        audit(db, p, "auth.mfa_enable", request=request, success=False)
+        raise AppError(400, "INVALID_CODE", "That code isn't right. Check the time on your phone and try again.")
+    user.mfa_enabled, user.mfa_last_step = True, step
+    # Other devices signed in with the password alone: end them.
+    db.execute(delete(AuthSession).where(AuthSession.user_id == user.id, AuthSession.id != p.session.id))
+    db.commit()
+    audit(db, p, "auth.mfa_enable", request=request)
+    return me_payload(p)
+
+
+@router.post("/mfa/disable")
+def mfa_disable(payload: MfaDisableIn, request: Request, db: Session = Depends(get_db), p: Principal = Depends(get_principal)):
+    user = _staff(p)
+    if get_settings().require_mfa:
+        raise AppError(403, "MFA_REQUIRED", "Two-step sign-in is required by your organisation.")
+    if not verify_password(payload.password, user.password_hash):
+        raise AppError(400, "INVALID_CREDENTIALS", "Your password is incorrect.")
+    user.mfa_enabled, user.mfa_secret, user.mfa_last_step = False, None, None
+    db.commit()
+    audit(db, p, "auth.mfa_disable", request=request)
+    return me_payload(p)
 
 
 @router.post("/register", status_code=202)
@@ -139,7 +234,9 @@ def demo_login(payload: DemoIn, request: Request, response: Response, db: Sessio
     throttle.rate_limit(db, f"demo:{client_ip(request)}", limit=30)
     seed_demo_patients(db)
     if payload.kind == "patient":
-        patient = db.scalar(select(Patient).order_by(Patient.id))
+        patient = db.scalar(select(Patient).where(Patient.consent_by == DEMO_SOURCE).order_by(Patient.id))
+        if patient is None:  # the database holds real patients only
+            raise AppError(404, "NO_DEMO_PATIENT", "There is no sample patient in this database.")
         token, session = create_session(db, request, kind="patient", patient_id=patient.patient_id)
         principal = Principal(kind="patient", session=session, patient_id=patient.patient_id)
         audit(db, principal, "auth.demo_login", request=request, patient_id=patient.patient_id)
@@ -150,6 +247,7 @@ def demo_login(payload: DemoIn, request: Request, response: Response, db: Sessio
             db.add(user)
             db.commit()
         user.is_active, user.pending_approval, user.must_change_password = True, False, False
+        assign_demo_user(db, user.id)
         db.commit()
         token, session = create_session(db, request, kind="staff", user_id=user.id)
         principal = Principal(kind="staff", session=session, user=user)
@@ -176,6 +274,7 @@ def patient_login(payload: PatientLogin, request: Request, response: Response, d
         raise AppError(401, "VERIFICATION_FAILED", "We couldn't verify those details. Check them and try again.")
 
     throttle.reset(db, key)
+    throttle.refund(db, f"ip:{client_ip(request)}")
     token, session = create_session(db, request, kind="patient", patient_id=patient.patient_id)
     set_cookie(response, token)
     principal = Principal(kind="patient", session=session, patient_id=patient.patient_id)

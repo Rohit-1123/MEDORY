@@ -7,7 +7,10 @@ from sqlalchemy.orm import Session
 from app.models import Patient
 from app.schemas.patient import PatientCreate
 from app.schemas.record import RecordCreate
-from app.services import patient_service, record_service
+from app.security import access
+from app.services import consent_service, patient_service, record_service
+
+DEMO_SOURCE = "Demo data"  # marks sample patients (consent_by), so demo access never reaches anyone else
 
 DEMO = [
     (
@@ -49,7 +52,8 @@ def seed_demo_patients(db: Session) -> bool:
     if db.scalar(select(func.count()).select_from(Patient)):
         return False
     for pdata, records in DEMO:
-        patient = patient_service.create_patient(db, PatientCreate(**pdata, consent_confirmed=True), consent_by="Demo data")
+        patient = patient_service.create_patient(db, PatientCreate(**pdata, consent_confirmed=True), consent_by=DEMO_SOURCE)
+        consent_service.record(db, patient.patient_id, "treatment", "grant", actor_kind="system", actor_label=DEMO_SOURCE)
         for rtype, rdate, doctor, dept, extra in records:
             record_service.create_record(
                 db,
@@ -57,3 +61,10 @@ def seed_demo_patients(db: Session) -> bool:
                              doctor_name=doctor, department=dept, **extra),
             )
     return True
+
+
+def assign_demo_user(db: Session, user_id: int) -> None:
+    """The demo account is on the sample patients' care teams (only theirs), so the demo shows full records."""
+    for pid in db.scalars(select(Patient.patient_id).where(Patient.consent_by == DEMO_SOURCE)):
+        if access.active_grant(db, user_id, pid) is None:
+            access.grant(db, user_id=user_id, patient_id=pid, kind="care", granted_by="Demo mode", reason="Demo")

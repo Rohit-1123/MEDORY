@@ -3,6 +3,7 @@ import { ErrorState } from '../../components/EmptyState'
 import { ListSkeleton } from '../../components/LoadingSkeleton'
 import { PageHeader } from '../../components/PageHeader'
 import { RecordDetail } from '../../components/RecordDetail'
+import { RecordHistory } from '../../components/RecordHistory'
 import { useAsync } from '../../hooks/useAsync'
 import type { PatientContext } from '../../layouts/PatientLayout'
 import { Page } from '../../layouts/AppShell'
@@ -21,7 +22,7 @@ export function PatientRecordPage() {
   return (
     <Page className="max-w-2xl">
       <PageHeader title="Record" backTo={`${base}/history`} backLabel="Your Health Journey" />
-      {loading && !data ? <ListSkeleton rows={3} label="Loading record" /> : error || !data ? <ErrorState error={error} onRetry={reload} title="Couldn't open record" /> : <RecordDetail record={data} />}
+      {loading && !data ? <ListSkeleton rows={3} label="Loading record" /> : error || !data ? <ErrorState error={error} onRetry={reload} title="Couldn't open record" /> : <div className="space-y-4"><RecordDetail record={data} /><RecordHistory recordId={data.id} /></div>}
     </Page>
   )
 }

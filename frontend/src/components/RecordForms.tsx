@@ -72,11 +72,16 @@ function UploadFailedPanel({ detail, onRetry, onSkip }: { detail: string; onRetr
   )
 }
 
+/** PUT replaces the whole record: start from what it holds, so fields a form doesn't show aren't erased. */
+const keep = (r: MedicalRecord) => ({ title: r.title, doctor_name: r.doctor_name, department: r.department, description: r.description })
+
 interface FormProps {
   patientId: string
   editing?: MedicalRecord | null
   onDone: (message: string) => void
   onBusy?: (busy: boolean) => void
+  /** When editing: why the record is being changed (kept in the amendment history). */
+  amendReason?: string
 }
 
 function Errors({ flowError, count }: { flowError: string | null; count: number }) {
@@ -99,7 +104,7 @@ function DoctorFields({ v, set, errors }: {
 
 // ---- Consultation ------------------------------------------------------------------------------
 
-export function ConsultationForm({ patientId, editing, onDone, onBusy }: FormProps) {
+export function ConsultationForm({ patientId, editing, onDone, onBusy, amendReason }: FormProps) {
   const c = editing?.consultation
   const [v, setV] = useState({
     doctor: editing?.doctor_name ?? '', department: editing?.department ?? '', date: editing?.record_date ?? todayISO(),
@@ -121,7 +126,7 @@ export function ConsultationForm({ patientId, editing, onDone, onBusy }: FormPro
         record_date: v.date, doctor_name: nn(v.doctor), department: nn(v.department),
         consultation: { symptoms: nn(v.symptoms), diagnosis: nn(v.diagnosis), clinical_notes: nn(v.notes), follow_up: nn(v.followUp) },
       }
-      if (editing) await api.updateRecord(editing.id, payload)
+      if (editing) await api.updateRecord(editing.id, { ...keep(editing), ...payload, amend_reason: amendReason || undefined })
       else await api.createRecord({ ...payload, patient_id: patientId, record_type: 'consultation' })
       return editing ? 'Record updated successfully.' : 'Consultation added successfully.'
     })
@@ -150,7 +155,7 @@ const DURATION_WORDS = ['ongoing', 'continuous', 'continuing', 'lifelong', 'as n
 const FREQUENCIES = ['Once daily', 'Twice daily', 'Three times daily', 'Four times daily', 'Every 8 hours', 'At night', 'As needed']
 const INSTRUCTIONS = ['After food', 'Before food', 'With food', 'At night', 'Empty stomach']
 
-export function PrescriptionForm({ patientId, editing, onDone, onBusy }: FormProps) {
+export function PrescriptionForm({ patientId, editing, onDone, onBusy, amendReason }: FormProps) {
   const [v, setV] = useState({ doctor: editing?.doctor_name ?? '', department: editing?.department ?? '', date: editing?.record_date ?? todayISO(), notes: editing?.prescription?.notes ?? '' })
   const [meds, setMeds] = useState<MedRow[]>(
     editing?.prescription?.medicines.length
@@ -185,7 +190,7 @@ export function PrescriptionForm({ patientId, editing, onDone, onBusy }: FormPro
           })),
         },
       }
-      if (editing) await api.updateRecord(editing.id, payload)
+      if (editing) await api.updateRecord(editing.id, { ...keep(editing), ...payload, amend_reason: amendReason || undefined })
       else await api.createRecord({ ...payload, patient_id: patientId, record_type: 'prescription' })
       return editing ? 'Record updated successfully.' : 'Prescription added successfully.'
     })
@@ -236,7 +241,7 @@ export function PrescriptionForm({ patientId, editing, onDone, onBusy }: FormPro
 interface ResultRow extends LabResult { key: number }
 const blankResult = (): ResultRow => ({ key: rowKey++, name: '', value: '', reference: '' })
 
-export function LabReportForm({ patientId, editing, onDone, onBusy }: FormProps) {
+export function LabReportForm({ patientId, editing, onDone, onBusy, amendReason }: FormProps) {
   const lab = editing?.lab_report
   const [v, setV] = useState({
     title: editing?.title ?? '', date: editing?.record_date ?? todayISO(), laboratory: lab?.laboratory_name ?? '',
@@ -274,7 +279,7 @@ export function LabReportForm({ patientId, editing, onDone, onBusy }: FormProps)
           },
         }
         saved.current = editing
-          ? await api.updateRecord(editing.id, payload)
+          ? await api.updateRecord(editing.id, { ...keep(editing), ...payload, amend_reason: amendReason || undefined })
           : await api.createRecord({ ...payload, patient_id: patientId, record_type: 'lab_report' })
       }
       if (file) {
@@ -331,7 +336,7 @@ export function LabReportForm({ patientId, editing, onDone, onBusy }: FormProps)
 
 // ---- Admission ---------------------------------------------------------------------------------
 
-export function AdmissionForm({ patientId, editing, onDone, onBusy }: FormProps) {
+export function AdmissionForm({ patientId, editing, onDone, onBusy, amendReason }: FormProps) {
   const a = editing?.admission
   const [v, setV] = useState({
     admitted: a?.admission_date ?? todayISO(), discharged: a?.discharge_date ?? '', department: editing?.department ?? '',
@@ -353,7 +358,7 @@ export function AdmissionForm({ patientId, editing, onDone, onBusy }: FormProps)
         record_date: v.admitted, doctor_name: nn(v.doctor), department: nn(v.department),
         admission: { admission_date: v.admitted, discharge_date: v.discharged || null, reason: nn(v.reason), diagnosis: nn(v.diagnosis) },
       }
-      if (editing) await api.updateRecord(editing.id, payload)
+      if (editing) await api.updateRecord(editing.id, { ...keep(editing), ...payload, amend_reason: amendReason || undefined })
       else await api.createRecord({ ...payload, patient_id: patientId, record_type: 'admission' })
       return editing ? 'Record updated successfully.' : 'Admission added successfully.'
     })
@@ -396,7 +401,7 @@ export function DocumentForm({ patientId, editing, onDone, onBusy }: FormProps) 
     if (Object.keys(e).length) return
     flow.run(async (upload) => {
       if (editing) {
-        await api.updateRecord(editing.id, { record_date: v.date, title: v.name.trim(), description: nn(v.description) ?? null })
+        await api.updateRecord(editing.id, { ...keep(editing), record_date: v.date, title: v.name.trim(), description: nn(v.description) ?? null })
         if (file) await upload(file, { patient_id: patientId, record_id: editing.id, document_name: v.name.trim(), document_type: v.type })
         return 'Record updated successfully.'
       }

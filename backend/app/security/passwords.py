@@ -50,9 +50,9 @@ def dummy_hash() -> str:
 def validate_password_strength(password: str, email: str = "") -> None:
     problems = []
     if len(password) < 12:
-        problems.append("at least 12 characters")
+        problems.append("be at least 12 characters")
     if len(password) > 128:
-        problems.append("at most 128 characters")
+        problems.append("be at most 128 characters")
     lowered = password.lower()
     stem = re.sub(r"[\d!@#$%^&*._-]+$", "", lowered)  # "Password123!" -> "password"
     if (
@@ -64,4 +64,4 @@ def validate_password_strength(password: str, email: str = "") -> None:
     if len(local) >= 4 and local in lowered:
         problems.append("not contain your email name")
     if problems:
-        raise AppError(422, "WEAK_PASSWORD", "Password must be " + ", ".join(problems) + ".")
+        raise AppError(422, "WEAK_PASSWORD", "Password must " + ", ".join(problems) + ".")

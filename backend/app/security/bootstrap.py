@@ -5,6 +5,7 @@ from sqlalchemy import func, select
 
 from app.config import get_settings
 from app.database import SessionLocal
+from app.errors import AppError
 from app.models import User
 from app.security.passwords import hash_password, validate_password_strength
 
@@ -32,7 +33,10 @@ def ensure_first_admin() -> None:
             email, password = "admin@medory.local", secrets.token_urlsafe(12) + "aA1"
             log.warning("DEV ONLY: created %s with password %s", email, password)
         elif s.is_production:
-            validate_password_strength(password, email)
+            try:
+                validate_password_strength(password, email)
+            except AppError as exc:  # a deployer reads this in the platform log: say what to fix, not a traceback
+                raise RuntimeError(f"ADMIN_PASSWORD is not accepted: {exc.message} Set a stronger one and redeploy.") from None
         db.add(User(
             name="Administrator", email=email, role="admin", password_hash=hash_password(password),
             must_change_password=s.is_production,  # in production, the bootstrap password must be replaced

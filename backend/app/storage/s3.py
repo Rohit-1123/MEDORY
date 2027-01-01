@@ -26,15 +26,13 @@ class S3Storage(StorageBackend):
     def delete(self, key: str) -> None:
         self.client.delete_object(Bucket=self.bucket, Key=key)
 
+    def read(self, key: str) -> tuple[bytes, str] | None:
+        try:
+            obj = self.client.get_object(Bucket=self.bucket, Key=key)
+        except self.client.exceptions.NoSuchKey:
+            return None
+        return obj["Body"].read(), obj.get("ContentType", "application/octet-stream")
+
     def signed_url(self, key, *, filename, content_type, download, ttl_seconds):
-        disposition = "attachment" if download else "inline"
-        return self.client.generate_presigned_url(
-            "get_object",
-            Params={
-                "Bucket": self.bucket,
-                "Key": key,
-                "ResponseContentType": content_type,
-                "ResponseContentDisposition": f'{disposition}; filename="{filename}"',
-            },
-            ExpiresIn=ttl_seconds,
-        )
+        # Objects are encrypted by the app, so a direct bucket URL would serve ciphertext: always stream instead.
+        return None

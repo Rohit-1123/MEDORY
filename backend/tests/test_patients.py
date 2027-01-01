@@ -18,7 +18,7 @@ def test_create_patient_generates_sequential_ids(client, make_patient):
 
 def test_patient_ids_are_never_reused(client, make_patient):
     first = make_patient()
-    assert client.delete(f"/api/patients/{first['patient_id']}").status_code == 204
+    assert client.delete(f"/api/patients/{first['patient_id']}?reason=registered_in_error").status_code == 204
     second = make_patient()
     assert second["patient_id"] != first["patient_id"]
 
@@ -59,7 +59,7 @@ def test_search_modes(client, make_patient):
     assert ids("ROHIT KUMAR") == [rohit["patient_id"]]  # case-insensitive
     assert ids(rohit["patient_id"]) == [rohit["patient_id"]]  # exact id
     assert ids(rohit["patient_id"][-7:]) == [rohit["patient_id"]]  # partial id
-    assert ids("med-2026-1")[0] == rohit["patient_id"]  # un-padded id resolves to canonical form
+    assert ids(f"med-{rohit['patient_id'][4:8]}-1")[0] == rohit["patient_id"]  # un-padded id resolves to canonical form
     assert ids("9123456780") == [sharma["patient_id"]]  # phone
     assert ids("zzzz") == []
     assert len(ids("")) == 3  # empty query lists recent patients

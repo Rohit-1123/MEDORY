@@ -17,6 +17,29 @@ def normalize_phone(value: str) -> str:
     return cleaned
 
 
+_ABHA_ADDRESS_RE = re.compile(r"^[a-z0-9][a-z0-9._]{2,31}@[a-z]{2,10}$")
+
+
+def normalize_abha_number(value: str | None) -> str | None:
+    """ABHA number: 14 digits, shown as XX-XXXX-XXXX-XXXX."""
+    if not value or not value.strip():
+        return None
+    digits = re.sub(r"[\s-]", "", value)
+    if not re.fullmatch(r"\d{14}", digits):
+        raise ValueError("ABHA number must be 14 digits (XX-XXXX-XXXX-XXXX).")
+    return f"{digits[:2]}-{digits[2:6]}-{digits[6:10]}-{digits[10:]}"
+
+
+def normalize_abha_address(value: str | None) -> str | None:
+    """ABHA address, e.g. priya.sharma@abdm (sandbox: @sbx)."""
+    if not value or not value.strip():
+        return None
+    v = value.strip().lower()
+    if not _ABHA_ADDRESS_RE.match(v):
+        raise ValueError("ABHA address looks like name@abdm (letters, digits, dots or underscores before the @).")
+    return v
+
+
 def _blank_to_none(value):
     if isinstance(value, str):
         value = value.strip()
@@ -36,6 +59,18 @@ class PatientWrite(BaseModel):
     allergies: str | None = Field(default=None, max_length=2000)
     conditions: str | None = Field(default=None, max_length=2000)
     current_medications: str | None = Field(default=None, max_length=2000)
+    abha_number: str | None = Field(default=None, max_length=30)
+    abha_address: str | None = Field(default=None, max_length=60)
+
+    @field_validator("abha_number")
+    @classmethod
+    def _abha_number(cls, v):
+        return normalize_abha_number(v)
+
+    @field_validator("abha_address")
+    @classmethod
+    def _abha_address(cls, v):
+        return normalize_abha_address(v)
 
     @field_validator("full_name")
     @classmethod
@@ -114,14 +149,25 @@ class PatientOut(BaseModel):
     allergies: str | None
     conditions: str | None
     current_medications: str | None
+    abha_number: str | None = None
+    abha_address: str | None = None
     consent_at: datetime | None = None
     created_at: datetime
     updated_at: datetime
 
 
+class PatientAccess(BaseModel):
+    """Why the viewer can (or can't) see this patient's clinical record."""
+    clinical: bool
+    via: str | None = None  # care | emergency | own | None
+    expires_at: datetime | None = None
+    can_break_glass: bool = False
+
+
 class PatientDetail(PatientOut):
     stats: PatientStats
     last_visit: date | None
+    access: PatientAccess | None = None
 
 
 class PatientSummary(BaseModel):
@@ -129,7 +175,6 @@ class PatientSummary(BaseModel):
     full_name: str
     age: int
     gender: str
-    blood_group: str | None
     phone: str
     last_visit: date | None
 

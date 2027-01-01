@@ -47,10 +47,12 @@ def page(db: Session, stmt: Select, page: int, limit: int) -> tuple[list[Medical
     return rows[:limit], len(rows) > limit
 
 
-def recent_created(db: Session, limit: int) -> list[tuple[MedicalRecord, str]]:
+def recent_created(db: Session, limit: int, visible=None) -> list[tuple[MedicalRecord, str]]:
+    """`visible`: optional SQL filter on MedicalRecord.patient_id (care-team scoping)."""
     stmt = (
         select(MedicalRecord, Patient.full_name)
         .join(Patient, Patient.patient_id == MedicalRecord.patient_id)
+        .where(*([visible] if visible is not None else []))
         .options(*DETAIL_LOAD)
         .order_by(MedicalRecord.created_at.desc(), MedicalRecord.id.desc())
         .limit(limit)

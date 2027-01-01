@@ -4,7 +4,7 @@ import { EmptyState, ErrorState } from '../../components/EmptyState'
 import { ListSkeleton } from '../../components/LoadingSkeleton'
 import { PageHeader } from '../../components/PageHeader'
 import { RECORD_META } from '../../components/recordMeta'
-import { linkButtonClass } from '../../components/ui'
+import { linkButtonClass } from '../../components/buttonStyles'
 import { useAsync } from '../../hooks/useAsync'
 import { Page } from '../../layouts/AppShell'
 import { api } from '../../services/api'
@@ -17,7 +17,7 @@ export function Records() {
     <Page className="max-w-3xl">
       <PageHeader
         title="Records"
-        subtitle="Most recently added, across all patients"
+        subtitle="Most recently added, for the patients in your care"
         actions={
           <Link to="/staff/patients?intent=add-record" className={linkButtonClass('primary') + ' min-h-11 px-4'}>
             <Plus className="size-5" aria-hidden />Add Record
@@ -29,7 +29,7 @@ export function Records() {
       ) : error || !data ? (
         <ErrorState error={error} onRetry={reload} />
       ) : data.length === 0 ? (
-        <EmptyState icon={ClipboardList} title="No medical records yet" message="Records added for any patient will appear here." />
+        <EmptyState icon={ClipboardList} title="No medical records yet" message="Records added for patients in your care will appear here." />
       ) : (
         <ul className="space-y-3">
           {data.map((r, i) => {

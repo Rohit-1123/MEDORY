@@ -1,19 +1,16 @@
 import { AlertCircle, CheckCircle2, X } from 'lucide-react'
-import { createContext, useCallback, useContext, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { cn } from '../utils/format'
+import { Ctx } from './useToast'
+import type { ToastApi } from './useToast'
 
 interface ToastItem {
   id: number
   kind: 'success' | 'error'
   message: string
 }
-interface ToastApi {
-  success: (message: string) => void
-  error: (message: string) => void
-}
 
-const Ctx = createContext<ToastApi | null>(null)
 let nextId = 1
 
 export function ToastProvider({ children }: { children: ReactNode }) {
@@ -65,8 +62,3 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   )
 }
 
-export function useToast(): ToastApi {
-  const ctx = useContext(Ctx)
-  if (!ctx) throw new Error('useToast must be used inside <ToastProvider>')
-  return ctx
-}

@@ -8,7 +8,7 @@ interface PaletteApi {
   open: () => void
 }
 const Ctx = createContext<PaletteApi>({ open: () => {} })
-export const usePalette = () => useContext(Ctx)
+const usePalette = () => useContext(Ctx)
 
 /** Global quick patient search: Ctrl/⌘+K from anywhere in the staff workspace. */
 export function CommandPaletteProvider({ children }: { children: ReactNode }) {

@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 import pytest
+from sqlalchemy import text
 from fastapi.testclient import TestClient
 
 from app.database import SessionLocal
@@ -8,7 +9,7 @@ from app.main import app
 from app.models import AuthSession
 from app.security.passwords import hash_password, validate_password_strength, verify_password
 from app.utils.dates import utcnow
-from tests.conftest import ADMIN, PDF, STRONG
+from tests.conftest import ADMIN, PATIENT, PDF, STRONG, assign
 
 CONSULT = {"symptoms": "Fever", "diagnosis": "Viral infection"}
 
@@ -81,9 +82,9 @@ def test_writes_need_the_csrf_token(client, patient):
                    ("full_name", "date_of_birth", "gender", "phone")})
     assert r.status_code == 403 and r.json()["error"] == "CSRF_FAILED"
     client.headers["X-CSRF-Token"] = "wrong"
-    assert client.delete(f"/api/patients/{patient['patient_id']}").json()["error"] == "CSRF_FAILED"
+    assert client.delete(f"/api/patients/{patient['patient_id']}?reason=registered_in_error").json()["error"] == "CSRF_FAILED"
     client.headers["X-CSRF-Token"] = token
-    assert client.delete(f"/api/patients/{patient['patient_id']}").status_code == 204
+    assert client.delete(f"/api/patients/{patient['patient_id']}?reason=registered_in_error").status_code == 204
 
 
 def test_cross_site_origin_is_rejected(client, anon):
@@ -118,9 +119,11 @@ def test_delete_permissions(client, staff_client, patient):
     rec = add_record(client, pid)
     nurse, doctor = staff_client("nurse"), staff_client("doctor")
     assert nurse.delete(f"/api/records/{rec['id']}").status_code == 403
-    assert doctor.delete(f"/api/patients/{pid}").status_code == 403
+    assert doctor.delete(f"/api/patients/{pid}?reason=registered_in_error").status_code == 403
+    assert doctor.delete(f"/api/records/{rec['id']}").status_code == 403  # not on the care team yet
+    assign(client, pid, "doctor@example.org")
     assert doctor.delete(f"/api/records/{rec['id']}").status_code == 204
-    assert client.delete(f"/api/patients/{pid}").status_code == 204
+    assert client.delete(f"/api/patients/{pid}?reason=registered_in_error").status_code == 204
 
 
 def test_only_admin_reaches_admin_endpoints(staff_client):
@@ -176,7 +179,7 @@ def test_patient_cannot_write_search_or_administer(client, patient, patient_clie
                                          "consultation": CONSULT}).status_code == 403
     assert me.put(f"/api/patients/{pid}", json={"full_name": "Hacked Name", "date_of_birth": "2006-03-14",
                                                 "gender": "Male", "phone": "9876543210"}).status_code == 404
-    assert me.delete(f"/api/patients/{pid}").status_code == 403
+    assert me.delete(f"/api/patients/{pid}?reason=registered_in_error").status_code == 403
 
 
 def test_patient_documents_are_scoped_and_authenticated(client, make_patient, patient, patient_client, anon):
@@ -226,7 +229,7 @@ def test_audit_trail_records_access_without_leaking_content(client, patient, ano
     pid = patient["patient_id"]
     add_record(client, pid)
     client.get(f"/api/patients/{pid}")
-    client.get(f"/api/patients/search", params={"q": "Rohit"})
+    client.get("/api/patients/search", params={"q": "Rohit"})
     anon.post("/api/auth/login", json={"email": "attacker@example.org", "password": "guessing-guessing"})
     patient_client(patient).get(f"/api/patients/{pid}")
 
@@ -342,6 +345,12 @@ def test_demo_mode_signs_in_with_sample_data_and_is_audited(anon, client):
     anon.headers["X-CSRF-Token"] = staff.json()["csrf_token"]
     assert anon.get("/api/patients").json()["items"]  # sample patients were created
     assert any(e["action"] == "auth.demo_login" for e in client.get("/api/admin/audit").json())
+    sample = anon.get("/api/patients").json()["items"][0]["patient_id"]
+    assert anon.get(f"/api/patients/{sample}/timeline").status_code == 200  # on the sample patients' care teams
+    # ...but never on anyone else's: a patient registered for real stays closed to the demo account.
+    real = client.post("/api/patients", json={**PATIENT, "phone": "9000000009", "consent_confirmed": True}).json()
+    anon.post("/api/auth/demo", json={"kind": "staff"})
+    assert anon.get(f"/api/patients/{real['patient_id']}/timeline").status_code == 403
 
     person = TestClient(app)
     p = person.post("/api/auth/demo", json={"kind": "patient"})
@@ -349,6 +358,24 @@ def test_demo_mode_signs_in_with_sample_data_and_is_audited(anon, client):
     person.headers["X-CSRF-Token"] = p.json()["csrf_token"]
     assert person.get(f"/api/patients/{p.json()['patient_id']}").status_code == 200
     assert person.get("/api/patients").status_code == 403  # still just a patient
+
+
+def test_weak_bootstrap_password_fails_with_a_clear_message(monkeypatch):
+    """A deployer sees what to fix in the platform log, not a traceback of an API error."""
+    from dataclasses import replace
+
+    import app.security.bootstrap as bootstrap
+    from app.config import get_settings
+
+    with SessionLocal() as db:  # bootstrap only runs on an empty user table
+        db.query(AuthSession).delete()
+        db.execute(text("DELETE FROM users"))
+        db.commit()
+    prod = replace(get_settings(), app_env="production", demo_mode=False, admin_email="admin@hospital.org",
+                   admin_password="Admin-Password-2026")
+    monkeypatch.setattr(bootstrap, "get_settings", lambda: prod)
+    with pytest.raises(RuntimeError, match="ADMIN_PASSWORD is not accepted: Password must not contain your email name"):
+        bootstrap.ensure_first_admin()
 
 
 def test_demo_mode_off_disables_the_bypass_and_the_account(anon, monkeypatch):
@@ -366,3 +393,22 @@ def test_demo_mode_off_disables_the_bypass_and_the_account(anon, monkeypatch):
     assert r.status_code == 404 and other.get("/api/auth/me").json()["demo_mode"] is False
     ensure_first_admin()
     assert anon.get("/api/patients").status_code == 401  # the demo account was deactivated, ending its session
+
+
+def test_spoofed_forwarded_for_cannot_dodge_ip_limit():
+    from types import SimpleNamespace
+    from app.config import get_settings
+    from app.security.sessions import client_ip
+
+    req = SimpleNamespace(headers={"x-forwarded-for": "6.6.6.6, 203.0.113.9"}, client=SimpleNamespace(host="10.0.0.1"))
+    assert client_ip(req) == "10.0.0.1"  # development: header ignored
+    s = get_settings()
+    object.__setattr__(s, "app_env", "production")
+    try:
+        assert client_ip(req) == "203.0.113.9"  # production: only the proxy-appended (rightmost) hop
+    finally:
+        object.__setattr__(s, "app_env", "development")
+
+
+def test_ready_endpoint_checks_database(anon):
+    assert anon.get("/api/health/ready").json() == {"status": "ok"}

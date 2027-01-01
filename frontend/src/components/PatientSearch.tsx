@@ -54,12 +54,12 @@ export function PatientSearch({ hrefFor, whenEmpty, autoFocus, favoritable, onOp
           if (items[0] && settled && !loading) open(items[0]) // Enter jumps straight to the best match
         }}
       >
-        <label htmlFor="patient-search" className="sr-only">Search by Patient ID, name or phone</label>
+        <label htmlFor="patient-search" className="sr-only">Search by Patient ID, name, phone or ABHA</label>
         <div className="relative">
           <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-slate-500" aria-hidden />
           <input
             id="patient-search" ref={input} type="search" value={q} onChange={(e) => setQ(e.target.value)}
-            placeholder="Patient ID / Name / Phone" autoComplete="off" autoCapitalize="off" spellCheck={false}
+            placeholder="Patient ID / Name / Phone / ABHA" autoComplete="off" autoCapitalize="off" spellCheck={false}
             enterKeyHint="search"
             className={cn(
               'w-full rounded-2xl border-2 border-slate-300 bg-white pl-12 pr-12 text-slate-900 placeholder:text-slate-500',

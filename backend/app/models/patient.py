@@ -1,9 +1,10 @@
 from datetime import date, datetime
 
-from sqlalchemy import Date, DateTime, Integer, String, Text
+from sqlalchemy import Date, DateTime, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
+from app.security.crypto import EncryptedText
 from app.utils.dates import utcnow
 
 
@@ -16,13 +17,19 @@ class Patient(Base):
     date_of_birth: Mapped[date] = mapped_column(Date)
     gender: Mapped[str] = mapped_column(String(10))
     phone: Mapped[str] = mapped_column(String(20), index=True)
+    # ABHA (Ayushman Bharat Health Account, India). Encrypted for display; a keyed hash allows exact-match search
+    # and blocks duplicates without the number being readable in a database dump.
+    abha_number: Mapped[str | None] = mapped_column(EncryptedText)
+    abha_number_hash: Mapped[str | None] = mapped_column(String(64), unique=True, index=True)
+    abha_address: Mapped[str | None] = mapped_column(EncryptedText)
+    abha_address_hash: Mapped[str | None] = mapped_column(String(64), unique=True, index=True)
     blood_group: Mapped[str | None] = mapped_column(String(5))
-    address: Mapped[str | None] = mapped_column(Text)
+    address: Mapped[str | None] = mapped_column(EncryptedText)
     emergency_contact_name: Mapped[str | None] = mapped_column(String(120))
     emergency_contact_phone: Mapped[str | None] = mapped_column(String(20))
-    allergies: Mapped[str | None] = mapped_column(Text)
-    conditions: Mapped[str | None] = mapped_column(Text)
-    current_medications: Mapped[str | None] = mapped_column(Text)
+    allergies: Mapped[str | None] = mapped_column(EncryptedText)
+    conditions: Mapped[str | None] = mapped_column(EncryptedText)
+    current_medications: Mapped[str | None] = mapped_column(EncryptedText)
     # Privacy: when and by whom the patient's consent to keep this record was confirmed.
     consent_at: Mapped[datetime | None] = mapped_column(DateTime)
     consent_by: Mapped[str | None] = mapped_column(String(120))

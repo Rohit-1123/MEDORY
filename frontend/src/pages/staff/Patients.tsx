@@ -2,9 +2,9 @@ import { Info, Plus } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { PageHeader } from '../../components/PageHeader'
 import { PatientSearch } from '../../components/PatientSearch'
-import { linkButtonClass } from '../../components/ui'
+import { linkButtonClass } from '../../components/buttonStyles'
 import { Page } from '../../layouts/AppShell'
-import { useAuth } from '../../services/auth'
+import { useAuth } from '../../services/useAuth'
 
 export function Patients() {
   const [params] = useSearchParams()
@@ -15,7 +15,7 @@ export function Patients() {
     <Page className="max-w-3xl">
       <PageHeader
         title="Patients"
-        subtitle="Search by Patient ID, name or phone"
+        subtitle="Search by Patient ID, name, phone or ABHA"
         actions={
           <Link to="/staff/patients/new" className={linkButtonClass('primary') + ' min-h-11 px-4'}>
             <Plus className="size-5" aria-hidden />New Patient

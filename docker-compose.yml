@@ -12,6 +12,7 @@ services:
       DATABASE_URL: postgresql://medory:medory@db:5432/medory
       ADMIN_EMAIL: ${ADMIN_EMAIL:?create a .env file next to this one with ADMIN_EMAIL=you@example.org}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?add ADMIN_PASSWORD=<12+ characters> to your .env file}
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:?add DATA_ENCRYPTION_KEY=<32+ random characters> to your .env file}
     depends_on:
       db:
         condition: service_healthy

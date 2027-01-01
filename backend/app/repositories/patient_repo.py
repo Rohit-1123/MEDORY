@@ -104,4 +104,6 @@ def last_visit(db: Session, patient_id: str) -> date | None:
 
 
 def storage_keys(db: Session, patient_id: str) -> list[str]:
-    return list(db.scalars(select(Document.storage_key).where(Document.patient_id == patient_id)))
+    # Every file, including soft-deleted ones: used when a patient is erased for good.
+    stmt = select(Document.storage_key).where(Document.patient_id == patient_id)
+    return list(db.scalars(stmt.execution_options(include_deleted=True)))

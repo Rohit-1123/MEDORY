@@ -1,7 +1,7 @@
 import { CircleUser, ClipboardList, Home, LogOut, ShieldCheck, Users } from 'lucide-react'
 import { Outlet, useNavigate } from 'react-router-dom'
 import { CommandPaletteProvider, PaletteButton } from '../components/CommandPalette'
-import { useAuth } from '../services/auth'
+import { useAuth } from '../services/useAuth'
 import { AppShell } from './AppShell'
 import type { NavItem } from './AppShell'
 

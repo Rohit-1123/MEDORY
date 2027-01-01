@@ -1,4 +1,7 @@
 from dataclasses import dataclass
+from typing import Annotated
+
+from pydantic import StringConstraints
 
 from app.models import AuthSession, User
 
@@ -8,16 +11,19 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
     "admin": frozenset({
         "patient:read", "patient:write", "patient:delete", "record:read", "record:write", "record:delete",
         "document:read", "document:write", "document:delete", "dashboard:read", "audit:read", "user:manage",
+        "careteam:manage", "record:restore",
     }),
     "doctor": frozenset({
         "patient:read", "patient:write", "record:read", "record:write", "record:delete",
-        "document:read", "document:write", "document:delete", "dashboard:read",
+        "document:read", "document:write", "document:delete", "dashboard:read", "careteam:manage", "breakglass",
     }),
-    "nurse": frozenset({"patient:read", "patient:write", "dashboard:read", *_CLINICAL}),
+    "nurse": frozenset({"patient:read", "patient:write", "dashboard:read", "breakglass", *_CLINICAL}),
     # Front desk: demographics and registration only. No clinical content.
-    "receptionist": frozenset({"patient:read", "patient:write", "dashboard:read"}),
+    # Front desk also admits patients and books appointments, so it assigns care teams (without seeing records).
+    "receptionist": frozenset({"patient:read", "patient:write", "dashboard:read", "careteam:manage"}),
 }
 ROLES = tuple(ROLE_PERMISSIONS)
+StaffName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=120)]
 
 
 @dataclass
@@ -39,5 +45,11 @@ class Principal:
         return str(self.user.id) if self.user else (self.patient_id or "")
 
     @property
+    def display(self) -> str:
+        """Shown in clinical history (amendments, deletions): name and role, no email."""
+        return f"{self.user.name} ({self.user.role})" if self.user else "Patient"
+
+    @property
     def label(self) -> str:
-        return f"{self.user.name} <{self.user.email}> [{self.user.role}]" if self.user else f"patient {self.patient_id}"
+        # 200 = the audit/grant columns. Longer labels make PostgreSQL refuse the row, losing the audit entry.
+        return f"{self.user.name} <{self.user.email}> [{self.user.role}]"[:200] if self.user else f"patient {self.patient_id}"

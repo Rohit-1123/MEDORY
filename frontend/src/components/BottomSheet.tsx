@@ -21,8 +21,10 @@ export function BottomSheet({ open, onClose, title, children, busy, wide }: Shee
   // Keep the latest callbacks in refs so the focus/keyboard effect only runs when the sheet opens or closes.
   const onCloseRef = useRef(onClose)
   const busyRef = useRef(busy)
-  onCloseRef.current = onClose
-  busyRef.current = busy
+  useEffect(() => {
+    onCloseRef.current = onClose
+    busyRef.current = busy
+  })
 
   useEffect(() => {
     if (!open) return

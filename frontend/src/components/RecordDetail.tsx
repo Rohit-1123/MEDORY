@@ -26,9 +26,11 @@ interface Props {
   onEdit?: () => void
   onDelete?: () => void
   onChanged?: () => void
+  /** Replaces the signed-in file list (used by the share-code view, which fetches files with the code). */
+  renderFiles?: (documents: MedicalRecord['documents']) => ReactNode
 }
 
-export function RecordDetail({ record, staff, canDelete = staff, canDeleteFiles = staff, onEdit, onDelete, onChanged }: Props) {
+export function RecordDetail({ record, staff, canDelete = staff, canDeleteFiles = staff, onEdit, onDelete, onChanged, renderFiles }: Props) {
   const meta = RECORD_META[record.record_type]
   const Icon = meta.icon
   const c = record.consultation
@@ -171,10 +173,10 @@ export function RecordDetail({ record, staff, canDelete = staff, canDeleteFiles 
       {record.documents.length > 0 && (
         <Card>
           <SectionTitle>{record.record_type === 'lab_report' ? 'Original Report' : 'Files'}</SectionTitle>
-          <DocumentList
+          {renderFiles ? renderFiles(record.documents) : <DocumentList
             documents={record.documents} canDelete={canDeleteFiles} onChanged={onChanged}
             viewLabel={record.record_type === 'lab_report' ? 'View Report' : 'View'}
-          />
+          />}
         </Card>
       )}
     </div>

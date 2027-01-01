@@ -4,7 +4,8 @@ import type { MedicalRecord, RecordType } from '../types'
 import { BottomSheet } from './BottomSheet'
 import { AdmissionForm, ConsultationForm, DocumentForm, LabReportForm, PrescriptionForm } from './RecordForms'
 import { RECORD_META } from './recordMeta'
-import { useToast } from './Toast'
+import { useToast } from './useToast'
+import { TextField } from './ui'
 
 const CHOICES: { type: RecordType; blurb: string }[] = [
   { type: 'consultation', blurb: 'Symptoms, diagnosis and notes from a visit' },
@@ -36,9 +37,11 @@ export function AddRecordSheet({ open, patientId, editing, onClose, onSaved }: P
   const toast = useToast()
   const [type, setType] = useState<RecordType | null>(null)
   const [busy, setBusy] = useState(false)
+  const [amendReason, setAmendReason] = useState('')
 
   const close = () => {
     setType(null) // the next open starts at the type chooser
+    setAmendReason('')
     onClose()
   }
 
@@ -51,7 +54,7 @@ export function AddRecordSheet({ open, patientId, editing, onClose, onSaved }: P
 
   const active = editing?.record_type ?? type
   const title = editing ? `Edit ${RECORD_META[editing.record_type].label}` : active ? TITLES[active] : 'Add Record'
-  const props = { patientId, editing, onDone: done, onBusy }
+  const props = { patientId, editing, onDone: done, onBusy, amendReason: amendReason.trim() }
 
   return (
     <BottomSheet open={open} onClose={close} title={title} busy={busy}>
@@ -85,6 +88,13 @@ export function AddRecordSheet({ open, patientId, editing, onClose, onSaved }: P
             <button type="button" onClick={() => setType(null)} disabled={busy} className="-ml-2 mb-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-[15px] font-semibold text-brand-700 hover:bg-brand-50 disabled:opacity-40">
               <ChevronLeft className="size-4" aria-hidden />Change type
             </button>
+          )}
+          {editing && editing.record_type !== 'document' && (
+            <div className="mb-4 rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <TextField label="Reason for change" maxLength={300} value={amendReason} onChange={(e) => setAmendReason(e.target.value)}
+                placeholder="e.g. Lab result corrected, typo in dosage"
+                hint="The previous version is kept in the record’s history with your name and this reason." />
+            </div>
           )}
           {active === 'consultation' && <ConsultationForm {...props} />}
           {active === 'prescription' && <PrescriptionForm {...props} />}

@@ -3,9 +3,9 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate, useOutletContext } from 'react-router-dom'
 import { BottomSheet } from '../../components/BottomSheet'
-import { useToast } from '../../components/Toast'
+import { useToast } from '../../components/useToast'
 import { Button, FormError, TextArea } from '../../components/ui'
-import { useAuth } from '../../services/auth'
+import { useAuth } from '../../services/useAuth'
 import { ErrorState } from '../../components/EmptyState'
 import { ListSkeleton } from '../../components/LoadingSkeleton'
 import { RECORD_META } from '../../components/recordMeta'
@@ -40,7 +40,7 @@ function YourData() {
     <section className="mt-6">
       <SectionTitle>Your data &amp; privacy</SectionTitle>
       <Card>
-        <p className="flex items-start gap-2 text-[15px] text-slate-700"><ShieldCheck className="mt-0.5 size-5 shrink-0 text-mint-700" aria-hidden />Only you and authorised hospital staff can see this record, and every staff access is logged. <Link to="/privacy" className="font-semibold text-brand-700 underline">Privacy policy</Link></p>
+        <p className="flex items-start gap-2 text-[15px] text-slate-700"><ShieldCheck className="mt-0.5 size-5 shrink-0 text-mint-700" aria-hidden /><span>Only your care team can see your clinical record, and every access is logged. <Link to="privacy" className="font-semibold text-brand-700 underline">See who looked, manage consent, or share with another doctor</Link>. <Link to="/privacy" className="text-slate-600 underline">Privacy policy</Link></span></p>
         <div className="mt-4 grid gap-2 sm:grid-cols-3">
           <a href="/api/me/export" download className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-[15px] font-semibold text-brand-800 hover:bg-slate-50"><Download className="size-4" aria-hidden />Download my data</a>
           <Button variant="secondary" onClick={() => setKind('correction')}>Request a correction</Button>

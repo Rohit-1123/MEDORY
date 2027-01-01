@@ -62,7 +62,6 @@ function DemoProfile({ p }: { p: DemoPatient }) {
   }, [p, chip])
   const count = (t: DemoEvent['type']) => p.events.filter((e) => e.type === t).length
 
-  let lastMonth = ''
   return (
     <div className="animate-fade-in">
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -94,10 +93,9 @@ function DemoProfile({ p }: { p: DemoPatient }) {
 
       <ul className="mt-3 space-y-3" key={chip + p.id}>
         {events.length === 0 && <li className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-[15px] text-slate-600">Nothing of this kind on this record.</li>}
-        {events.map((e) => {
+        {events.map((e, i) => {
           const m = monthLabel(e.date)
-          const header = m !== lastMonth
-          lastMonth = m
+          const header = i === 0 || m !== monthLabel(events[i - 1].date)
           return (
             <li key={e.id} className="list-none">
               {header && <p className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-slate-500">{m}</p>}

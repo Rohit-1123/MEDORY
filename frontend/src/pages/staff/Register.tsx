@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
 import { Logo } from '../../components/Logo'
 import { Button, Card, FormError, TextField } from '../../components/ui'
 import { api, errorMessage } from '../../services/api'
-import { useAuth } from '../../services/auth'
+import { useAuth } from '../../services/useAuth'
 
 export function StaffRegister() {
   const auth = useAuth()

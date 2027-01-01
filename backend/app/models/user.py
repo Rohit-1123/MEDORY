@@ -1,11 +1,12 @@
 from datetime import datetime
 
 from sqlalchemy import (
-    Boolean, DateTime, ForeignKey, Integer, LargeBinary, String, Text,
+    Boolean, DateTime, ForeignKey, Integer, LargeBinary, String,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
+from app.security.crypto import EncryptedText
 from app.utils.dates import utcnow
 
 
@@ -22,6 +23,10 @@ class User(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     must_change_password: Mapped[bool] = mapped_column(Boolean, default=False)
     pending_approval: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Two-step sign-in (TOTP). The secret is encrypted at rest; last_step blocks replay of a used code.
+    mfa_secret: Mapped[str | None] = mapped_column(EncryptedText)
+    mfa_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    mfa_last_step: Mapped[int | None] = mapped_column(Integer)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
@@ -62,6 +67,9 @@ class AuditLog(Base):
     ip: Mapped[str | None] = mapped_column(String(64))
     success: Mapped[bool] = mapped_column(Boolean, default=True)
     detail: Mapped[str | None] = mapped_column(String(300))
+    # Tamper evidence: HMAC chain over every entry (see security/audit.py). Editing or removing a row breaks it.
+    prev_hash: Mapped[str | None] = mapped_column(String(64))
+    hash: Mapped[str | None] = mapped_column(String(64))
 
 
 class AuthThrottle(Base):
@@ -83,7 +91,7 @@ class DataRequest(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     patient_id: Mapped[str] = mapped_column(ForeignKey("patients.patient_id", ondelete="CASCADE"), index=True)
     kind: Mapped[str] = mapped_column(String(20))  # correction | deletion | access
-    message: Mapped[str | None] = mapped_column(Text)
+    message: Mapped[str | None] = mapped_column(EncryptedText)
     status: Mapped[str] = mapped_column(String(10), default="open")  # open | done
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime)
@@ -99,3 +107,29 @@ class StoredObject(Base):
     data: Mapped[bytes] = mapped_column(LargeBinary)
     content_type: Mapped[str] = mapped_column(String(100))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class AccessGrant(Base):
+    """
+    Why a staff member may see one patient's clinical record.
+    kind="care": assigned to the care team (admission, appointment, referral), until expires_at.
+    kind="emergency": break-glass access the user granted themselves with a reason; short-lived, reviewed by an admin.
+    """
+
+    __tablename__ = "access_grants"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    patient_id: Mapped[str] = mapped_column(ForeignKey("patients.patient_id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(10))  # care | emergency
+    reason: Mapped[str | None] = mapped_column(EncryptedText)
+    granted_by: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime)
+    revoked_by: Mapped[str | None] = mapped_column(String(200))
+    # Break-glass review by an administrator
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    reviewed_by: Mapped[str | None] = mapped_column(String(200))
+    review_outcome: Mapped[str | None] = mapped_column(String(12))  # justified | concern
+    review_note: Mapped[str | None] = mapped_column(EncryptedText)

@@ -23,6 +23,10 @@ services:
         sync: false
       - key: ADMIN_PASSWORD
         generateValue: true
+      # Encrypts clinical fields and files, and keys the audit hash chain. Generated once; COPY IT somewhere safe
+      # (a password manager): if it is lost, encrypted records can't be recovered, even from database backups.
+      - key: DATA_ENCRYPTION_KEY
+        generateValue: true
       # Shows a "Skip sign-in" button that opens a sample admin workspace to ANYONE with the link.
       # Fine for a showcase with fake data; keep it "false" for anything real.
       - key: DEMO_MODE

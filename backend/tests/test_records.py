@@ -119,5 +119,5 @@ def test_delete_record_and_cascade_with_patient(client, patient):
     assert client.delete(f"/api/records/{rec['id']}").status_code == 204
     assert client.get(f"/api/records/{rec['id']}").json()["error"] == "RECORD_NOT_FOUND"
     add(client, pid, "consultation", "2026-09-01", consultation=CONSULT)
-    assert client.delete(f"/api/patients/{pid}").status_code == 204
+    assert client.delete(f"/api/patients/{pid}?reason=registered_in_error").status_code == 204
     assert client.get("/api/records").json() == []

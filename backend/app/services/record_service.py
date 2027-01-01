@@ -1,16 +1,16 @@
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.errors import bad_request, not_found
 from app.models import (
-    Admission, Consultation, LabReport, MedicalRecord, Medicine, Prescription,
+    Admission, Consultation, Document, LabReport, MedicalRecord, Medicine, Prescription, RecordVersion,
 )
 from app.repositories import record_repo
 from app.schemas.record import (
     DETAIL_TYPES, DashboardStats, RecordCreate, RecordOut, RecordUpdate, TimelineItem, TimelinePage,
 )
 from app.services import patient_service
-from app.services.patient_service import _purge_files
-from app.utils.dates import local_today, today_bounds_utc
+from app.utils.dates import local_today, today_bounds_utc, utcnow
 
 DEFAULT_TITLES = {
     "consultation": "Consultation",
@@ -91,12 +91,29 @@ def to_out(db: Session, record: MedicalRecord) -> RecordOut:
     return out
 
 
-def update_record(db: Session, record_id: int, payload: RecordUpdate) -> MedicalRecord:
+def _save_version(db: Session, record: MedicalRecord, action: str, by: str, reason: str | None) -> None:
+    """Keep the record exactly as it was before this change (amendment history)."""
+    latest = db.scalar(select(func.max(RecordVersion.version)).where(RecordVersion.record_id == record.id)) or 0
+    db.add(RecordVersion(
+        record_id=record.id, version=latest + 1, action=action, by=by[:200], reason=(reason or "").strip() or None,
+        snapshot=RecordOut.model_validate(record, from_attributes=True).model_dump(mode="json"), at=utcnow(),
+    ))
+
+
+def versions(db: Session, record_id: int) -> list[RecordVersion]:
+    return list(db.scalars(
+        select(RecordVersion).where(RecordVersion.record_id == record_id).order_by(RecordVersion.version.desc())
+    ))
+
+
+def update_record(db: Session, record_id: int, payload: RecordUpdate, by: str = "system") -> MedicalRecord:
     record = get_or_404(db, record_id)
+    _save_version(db, record, "update", by, payload.amend_reason)
     rtype = record.record_type
     if rtype in DETAIL_TYPES and getattr(payload, rtype) is None:
         raise bad_request("VALIDATION_ERROR", f"Missing '{rtype}' details.")
 
+    record.updated_at = utcnow()  # explicit: editing only the detail row wouldn't touch it, and retention counts from it
     record.record_date = payload.record_date
     record.doctor_name = payload.doctor_name
     record.department = payload.department
@@ -113,12 +130,36 @@ def update_record(db: Session, record_id: int, payload: RecordUpdate) -> Medical
     return get_or_404(db, record_id)
 
 
-def delete_record(db: Session, record_id: int) -> None:
+def delete_record(db: Session, record_id: int, by: str = "system", reason: str | None = None) -> None:
+    """Soft delete: hidden everywhere, kept for the retention period, restorable by an administrator."""
     record = get_or_404(db, record_id)
-    keys = [d.storage_key for d in record.documents]
-    db.delete(record)
+    _save_version(db, record, "delete", by, reason)
+    now = utcnow()
+    record.deleted_at, record.deleted_by, record.delete_reason = now, by[:200], (reason or "").strip() or None
+    for doc in record.documents:  # its files go with it (same timestamp, so a restore brings them back)
+        if doc.deleted_at is None:
+            doc.deleted_at, doc.deleted_by = now, by[:200]
     db.commit()
-    _purge_files(keys)
+
+
+def restore_record(db: Session, record_id: int, by: str) -> MedicalRecord:
+    record = db.scalar(
+        select(MedicalRecord).where(MedicalRecord.id == record_id, MedicalRecord.deleted_at.isnot(None))
+        .execution_options(include_deleted=True)
+    )
+    if record is None:
+        raise not_found("RECORD_NOT_FOUND", "No deleted record with that id.")
+    docs = db.scalars(
+        select(Document).where(Document.record_id == record.id, Document.deleted_at == record.deleted_at)
+        .execution_options(include_deleted=True)
+    )
+    for doc in docs:
+        doc.deleted_at, doc.deleted_by = None, None
+    record.deleted_at, record.deleted_by, record.delete_reason = None, None, None
+    db.flush()
+    _save_version(db, get_or_404(db, record.id), "restore", by, None)
+    db.commit()
+    return get_or_404(db, record.id)
 
 
 # ---- timeline / summaries --------------------------------------------------------------------
@@ -166,11 +207,11 @@ def timeline(db: Session, patient_id: str, filter_key: str | None, page: int, li
     )
 
 
-def recent_records(db: Session, limit: int) -> list[TimelineItem]:
-    return [to_timeline_item(r, name) for r, name in record_repo.recent_created(db, limit)]
+def recent_records(db: Session, limit: int, visible=None) -> list[TimelineItem]:
+    return [to_timeline_item(r, name) for r, name in record_repo.recent_created(db, limit, visible)]
 
 
-def dashboard(db: Session) -> DashboardStats:
+def dashboard(db: Session, visible=None) -> DashboardStats:
     from sqlalchemy import func, select
 
     from app.models import Patient
@@ -188,7 +229,7 @@ def dashboard(db: Session) -> DashboardStats:
         visits_today=count("consultation"),
         reports_today=count("lab_report", "document"),
         admissions_today=count("admission"),
-        recent_activity=recent_records(db, 8),
+        recent_activity=recent_records(db, 8, visible),
     )
 
 

@@ -3,7 +3,9 @@ import tempfile
 from pathlib import Path
 
 _tmp = Path(tempfile.mkdtemp(prefix="medory-test-"))
-os.environ["DATABASE_URL"] = f"sqlite:///{_tmp / 'test.db'}"
+# SQLite by default. Set MEDORY_TEST_DATABASE_URL to an empty, throwaway PostgreSQL database to run the same suite
+# against production's engine (its schema is wiped at the start of the run).
+os.environ["DATABASE_URL"] = os.environ.get("MEDORY_TEST_DATABASE_URL") or f"sqlite:///{_tmp / 'test.db'}"
 os.environ["FRONTEND_DIST"] = str(_tmp / "no-dist")
 os.environ["MAX_UPLOAD_SIZE_MB"] = "1"
 os.environ["APP_ENV"] = "test"
@@ -14,6 +16,7 @@ for var in ("R2_ENDPOINT", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKE
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
+from sqlalchemy import text  # noqa: E402
 
 from app.database import Base, SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
@@ -27,8 +30,14 @@ ADMIN = ("admin@example.org", "Correct-Horse-Battery-9")
 STRONG = "Tr0ub4dor-&-Horse-Staple"
 
 
+IS_POSTGRES = engine.dialect.name == "postgresql"
+
+
 @pytest.fixture(scope="session", autouse=True)
 def _lifespan():
+    if IS_POSTGRES:
+        with engine.begin() as conn:
+            conn.execute(text("DROP SCHEMA public CASCADE; CREATE SCHEMA public"))
     with TestClient(app):  # runs migrations once
         yield
 
@@ -36,8 +45,14 @@ def _lifespan():
 @pytest.fixture(autouse=True)
 def clean_db(_lifespan):
     with engine.begin() as conn:
-        for table in reversed(Base.metadata.sorted_tables):
-            conn.execute(table.delete())
+        if IS_POSTGRES:
+            # TRUNCATE doesn't fire the audit table's row-level append-only trigger; re-arm it if a test disabled it.
+            names = ", ".join(t.name for t in Base.metadata.sorted_tables)
+            conn.execute(text(f"TRUNCATE {names} RESTART IDENTITY CASCADE"))
+            conn.execute(text("ALTER TABLE audit_logs ENABLE TRIGGER audit_logs_append_only"))
+        else:
+            for table in reversed(Base.metadata.sorted_tables):
+                conn.execute(table.delete())
     ensure_first_admin()
     yield
 
@@ -48,6 +63,15 @@ def _signed_in(email: str, password: str) -> TestClient:
     assert r.status_code == 200, r.text
     c.headers["X-CSRF-Token"] = r.json()["csrf_token"]
     return c
+
+
+def assign(admin: TestClient, patient_id: str, email: str) -> dict:
+    """Put a staff member on a patient's care team (as the administrator)."""
+    with SessionLocal() as db:
+        user_id = db.query(User).filter(User.email == email).one().id
+    r = admin.post(f"/api/patients/{patient_id}/care-team", json={"user_id": user_id})
+    assert r.status_code == 201, r.text
+    return r.json()
 
 
 @pytest.fixture

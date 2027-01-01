@@ -18,6 +18,13 @@ def _hash(token: str) -> str:
 
 
 def client_ip(request: Request) -> str:
+    s = get_settings()
+    if s.is_production and s.client_ip_header and (ip := request.headers.get(s.client_ip_header)):
+        return ip.strip()[:45]
+    # Behind our one trusted proxy the RIGHTMOST X-Forwarded-For entry is the one it appended; anything to the left
+    # is client-supplied and spoofable (it would let an attacker dodge the per-IP limits).
+    if s.is_production and (xff := request.headers.get("x-forwarded-for")):
+        return xff.split(",")[-1].strip()[:45]
     return request.client.host if request.client else "unknown"
 
 
